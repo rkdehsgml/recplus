@@ -51,11 +51,27 @@ function reasonFor(game: GameDefinition, input: RecommendationInput) {
   return "높아진 분위기를 기분 좋게 마무리해줘요.";
 }
 
-export function recommendGames(allGames: GameDefinition[], input: RecommendationInput): RecommendedGame[] {
-  const available = allGames.filter((game) => game.places.includes(input.place)
+export function fitsCurrentConditions(game: GameDefinition, input: RecommendationInput) {
+  return game.places.includes(input.place)
     && supportsMode(game, input.mode)
     && supportsPeople(game, input.people)
-    && (game.mode === "personal" || supportsTeamCount(game, input.teams)));
+    && (playModeFor(game, input.mode) === "personal" || supportsTeamCount(game, input.teams));
+}
+
+export function replaceGame(cue: RecommendedGame[], index: number, game: GameDefinition): RecommendedGame[] {
+  const slot = cue[index];
+  if (!slot || cue.some((entry) => entry.id === game.id) ||
+      (game.mode !== "both" && game.mode !== slot.playMode)) return cue;
+  return cue.map((entry, i) => i !== index ? entry : {
+    ...game,
+    playMode: slot.playMode,
+    allocatedDuration: slot.allocatedDuration,
+    reason: `기존 순서와 ${slot.allocatedDuration}분 배정을 유지했어요. 권장 시간은 ${game.duration}분이에요.`,
+  });
+}
+
+export function recommendGames(allGames: GameDefinition[], input: RecommendationInput): RecommendedGame[] {
+  const available = allGames.filter((game) => fitsCurrentConditions(game, input));
   const selected: GameDefinition[] = [];
 
   for (const phase of phaseOrder) {

@@ -22,3 +22,7 @@
 /* The rail shows sequence without turning the drag control into an oversized button. */
 .sequenceRail { display: flex; width: 52px; flex: none; flex-direction: column; align-items: center; gap: 8px; }.sequenceRail .number { width: 52px; flex: none; }.sequenceRail .dragHandle { width: 52px; height: 52px; min-height: 52px; flex: none; padding: 0; border-color: #c7e6ff; background: #edf8ff; }.sequenceRail .dragHandle:hover { background: var(--blue-soft); }.sequenceRail::after { width: 2px; min-height: 18px; flex: 1; border-radius: 999px; background: repeating-linear-gradient(to bottom, #b9ddf8 0 4px, transparent 4px 8px); content: ""; }
 @media (max-width: 700px) { .sequenceRail { width: 42px; gap: 7px; }.sequenceRail .number, .sequenceRail .dragHandle { width: 42px; }.sequenceRail .dragHandle { height: 46px; min-height: 46px; }.sequenceRail::after { display: none; }.gameBody { width: calc(100% - 52px); } }
+
+.swapButton { min-height: 36px; padding: 8px 12px; border-radius: 10px; color: var(--blue); background: var(--blue-soft); font-size: 12px; }
+.swapButton:hover { color: white; background: var(--blue); }
+@media (max-width: 700px) { .gameControls { flex-wrap: wrap; } .swapButton { margin-left: auto; } .removeButton { margin-left: 0; } }

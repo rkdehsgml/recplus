@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { loadCustomGames } from "./custom-games";
 import { syncCustomGamesForCurrentUser } from "./custom-game-store";
 import type { GameDefinition } from "./game-types";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseBrowserClient } from "./supabase/client";
 
 export function useCustomGames() {
@@ -12,6 +13,13 @@ export function useCustomGames() {
 
   useEffect(() => {
     let active = true;
+    if (!isSupabaseConfigured()) {
+      const localFrame = window.requestAnimationFrame(() => {
+        setGames(loadCustomGames());
+        setLoaded(true);
+      });
+      return () => window.cancelAnimationFrame(localFrame);
+    }
     const supabase = createSupabaseBrowserClient();
 
     async function sync() {

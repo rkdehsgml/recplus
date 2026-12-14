@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./site-header.module.css";
 
@@ -53,6 +54,7 @@ export default function SiteHeader() {
   }, [menuOpen]);
 
   useEffect(() => {
+    if (!isSupabaseConfigured()) return;
     const supabase = createSupabaseBrowserClient();
     let active = true;
 
@@ -138,7 +140,7 @@ export default function SiteHeader() {
             </Link>
           ))}
           <Link className={styles.createButton} href="/games/new" onClick={() => { setMenuOpen(false); setAccountMenuOpen(false); }}>＋ 내 게임</Link>
-          {authReady ? (
+          {!isSupabaseConfigured() ? <span>기기 저장 모드</span> : authReady ? (
             email ? (
               <div className={styles.accountMenu}>
                 <button

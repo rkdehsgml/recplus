@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { cacheCueSheets, deleteCueSheet, loadCueSheets, type SavedCueSheet } from "@/lib/cuesheets";
 import { deleteCueSheetFromCloud, loadCloudCueSheets, mergeCueSheets, syncLocalCueSheetsToCloud } from "@/lib/event-plan-store";
 import { placeLabels } from "@/lib/game-types";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import ConfirmDialog from "../ui/confirm-dialog";
 import styles from "./page.module.css";
@@ -23,6 +24,13 @@ export default function CueSheetsPage() {
 
   useEffect(() => {
     let active = true;
+    if (!isSupabaseConfigured()) {
+      const localFrame = window.requestAnimationFrame(() => {
+        setCueSheets(loadCueSheets());
+        setLoaded(true);
+      });
+      return () => window.cancelAnimationFrame(localFrame);
+    }
     const supabase = createSupabaseBrowserClient();
 
     async function loadForSignedInUser() {
@@ -73,7 +81,7 @@ export default function CueSheetsPage() {
     if (!deleteTarget) return;
     setDeleting(true);
     setDeleteError("");
-    const cloud = await deleteCueSheetFromCloud(deleteTarget);
+    const cloud = isSupabaseConfigured() ? await deleteCueSheetFromCloud(deleteTarget) : null;
     if (cloud === "failed") {
       setDeleteError("계정에 저장된 행사 플랜을 보관하지 못했어요. 잠시 후 다시 시도해주세요.");
       setDeleting(false);
@@ -89,7 +97,7 @@ export default function CueSheetsPage() {
       <section className={styles.intro}>
         <p>MY EVENTS</p>
         <h1>저장한 행사 플랜을<br />필요할 때 다시 꺼내세요.</h1>
-        <span>{signedOut ? "로그인한 계정의 행사 플랜만 표시됩니다." : `이 기기와 로그인한 계정에서 불러온 행사 플랜 ${cueSheets.length}개`}</span>
+        <span>{!isSupabaseConfigured() ? "이 브라우저에 저장된 행사 플랜 " + cueSheets.length + "개" : signedOut ? "로그인한 계정의 행사 플랜만 표시됩니다." : `이 기기와 로그인한 계정에서 불러온 행사 플랜 ${cueSheets.length}개`}</span>
       </section>
 
       {deleteError && <p className={styles.error} role="alert">{deleteError}</p>}

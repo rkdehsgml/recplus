@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { syncItemPacksForCurrentUser } from "./item-pack-store";
 import { loadItemPacks, type ItemPacksByGame } from "./item-packs";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseBrowserClient } from "./supabase/client";
 
 export function useItemPacks() {
@@ -10,6 +11,12 @@ export function useItemPacks() {
 
   useEffect(() => {
     let active = true;
+    if (!isSupabaseConfigured()) {
+      const localFrame = window.requestAnimationFrame(() => {
+        setPacks(loadItemPacks());
+      });
+      return () => window.cancelAnimationFrame(localFrame);
+    }
     const supabase = createSupabaseBrowserClient();
 
     async function sync() {

@@ -22,6 +22,8 @@ import {
   type GameProgress,
   type PersonalScore,
 } from "@/lib/play-session";
+import Audience from "./audience";
+import { publicPrompt } from "@/lib/audience";
 import styles from "./page.module.css";
 
 function formatTime(seconds: number) {
@@ -315,6 +317,16 @@ export default function PlayContent({ id }: { id: string }) {
         </div>
       </header>
       <div className={styles.progress}><i style={{ width: `${progress}%` }} /></div>
+
+      <Audience
+        game={game.name}
+        position={`${currentIndex + 1} / ${currentCue.games.length}`}
+        time={formatTime(secondsLeft)}
+        prompt={publicPrompt(item)}
+        scores={game.playMode === "team"
+          ? teamNames.map((name, index) => ({ name, score: teamScores[index] }))
+          : leadingPlayers.map(({ name, score }) => ({ name, score }))}
+      />
 
       {restoredAt && <p className={styles.restoreNotice}>저장한 진행 상태를 불러왔어요. 타이머는 안전하게 일시정지해뒀어요.</p>}
 

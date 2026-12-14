@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useMemo, useState, type DragEvent } from "react";
 import { createPortal } from "react-dom";
 import { arrangeByMoodFlow } from "@/engine/mood-flow";
-import { playModeFor, type RecommendedGame, type RecommendationInput } from "@/engine/recommend";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { fitsCurrentConditions, replaceGame, playModeFor, type RecommendedGame, type RecommendationInput } from "@/engine/recommend";
 import { cacheCueSheet, saveCueSheet, updateCueSheet, type SavedCueSheet } from "@/lib/cuesheets";
 import { saveCueSheetToCloud } from "@/lib/event-plan-store";
 import { phaseLabels, placeLabels, type GameDefinition, type Phase } from "@/lib/game-types";
@@ -16,15 +17,6 @@ type EditableCueProps = {
   input: RecommendationInput;
 };
 
-function fitsCurrentConditions(game: GameDefinition, input: RecommendationInput) {
-  const people = game.profile?.people;
-  const teams = game.profile?.recommendedTeams;
-  return game.places.includes(input.place)
-    && (input.mode === "both" || game.mode === "both" || game.mode === input.mode)
-    && (!people || (input.people >= people.min && (people.max === undefined || input.people <= people.max)))
-    && (game.mode === "personal" || !input.teams?.length || !teams || (input.teams.length >= teams.min && input.teams.length <= teams.max));
-}
-
 function eventModeLabel(input: RecommendationInput) {
   if (input.mode === "team") return `🏆 ${input.teams?.length ?? 2}조 팀전`;
   if (input.mode === "personal") return "🙋 개인전";
@@ -34,10 +26,13 @@ function eventModeLabel(input: RecommendationInput) {
 export default function EditableCue({ games, initialCue, input }: EditableCueProps) {
   const [cue, setCue] = useState(initialCue);
   const [name, setName] = useState(`${placeLabels[input.place]} ${input.targetMinutes}분 행사 플랜`);
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState("");
   const [persistedCue, setPersistedCue] = useState<SavedCueSheet | null>(null);
+  const savedId = persistedCue && persistedCue.games === cue && persistedCue.name === name.trim() ? persistedCue.id : null;
   const [saveMessage, setSaveMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [swapIndex, setSwapIndex] = useState<number | null>(null);
+  const slot = swapIndex === null ? undefined : cue[swapIndex];
   const [pickerOpen, setPickerOpen] = useState(false);
   const [onlyMatchingGames, setOnlyMatchingGames] = useState(false);
   const [selectedPhase, setSelectedPhase] = useState<"all" | Phase>("all");
@@ -51,11 +46,16 @@ export default function EditableCue({ games, initialCue, input }: EditableCuePro
     const query = gameQuery.trim().toLocaleLowerCase("ko-KR");
     return games
       .filter((game) => !selectedIds.has(game.id))
-      .filter((game) => !onlyMatchingGames || fitsCurrentConditions(game, input))
+      .filter((game) => slot
+        ? fitsCurrentConditions(game, { ...input, mode: slot.playMode })
+        : !onlyMatchingGames || fitsCurrentConditions(game, input))
       .filter((game) => selectedPhase === "all" || game.phase === selectedPhase)
       .filter((game) => !query || `${game.name} ${game.description}`.toLocaleLowerCase("ko-KR").includes(query))
-      .sort((left, right) => Number(fitsCurrentConditions(right, input)) - Number(fitsCurrentConditions(left, input)) || left.name.localeCompare(right.name, "ko"));
-  }, [cue, gameQuery, games, input, onlyMatchingGames, selectedPhase]);
+      .sort((left, right) => slot
+        ? Number(right.phase === slot.phase) - Number(left.phase === slot.phase)
+          || Math.abs(left.duration - slot.allocatedDuration) - Math.abs(right.duration - slot.allocatedDuration)
+        : Number(fitsCurrentConditions(right, input)) - Number(fitsCurrentConditions(left, input)) || left.name.localeCompare(right.name, "ko"));
+  }, [cue, gameQuery, games, input, onlyMatchingGames, selectedPhase, slot]);
 
   function moveGame(fromIndex: number, toIndex: number) {
     if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= cue.length || toIndex >= cue.length) return;
@@ -65,7 +65,6 @@ export default function EditableCue({ games, initialCue, input }: EditableCuePro
       next.splice(toIndex, 0, movedGame);
       return next;
     });
-    setSavedId(null);
   }
 
   function handleDragStart(event: DragEvent<HTMLElement>, index: number) {
@@ -86,33 +85,42 @@ export default function EditableCue({ games, initialCue, input }: EditableCuePro
     setCue((current) => current.map((game, gameIndex) => gameIndex === index
       ? { ...game, allocatedDuration: Math.max(5, game.allocatedDuration + amount) }
       : game));
-    setSavedId(null);
   }
 
   function remove(index: number) {
     setCue((current) => current.filter((_, gameIndex) => gameIndex !== index));
-    setSavedId(null);
+  }
+
+  function openPicker(index: number | null) {
+    setSwapIndex(index);
+    setSelectedPhase("all");
+    setOnlyMatchingGames(false);
+    setGameQuery("");
+    setPickerOpen(true);
   }
 
   function addGame(game: GameDefinition) {
+    if (swapIndex !== null) {
+      setCue((current) => replaceGame(current, swapIndex, game));
+      setSortMessage("교체 완료 · " + game.name);
+      setPickerOpen(false);
+      return;
+    }
     setCue((current) => [...current, {
       ...game,
       allocatedDuration: Math.max(5, game.duration),
       reason: "조건을 확인한 뒤 직접 큐시트에 추가한 게임이에요.",
       playMode: playModeFor(game, input.mode),
     }]);
-    setSavedId(null);
   }
 
   function changePlayMode(index: number, playMode: "team" | "personal") {
     setCue((current) => current.map((game, gameIndex) => gameIndex === index ? { ...game, playMode } : game));
-    setSavedId(null);
   }
 
   function arrangeCueByMood() {
     if (cue.length < 2) return;
     setCue((current) => arrangeByMoodFlow(current));
-    setSavedId(null);
     setSortMessage("오프닝부터 피날레까지 분위기 흐름에 맞춰 정렬했어요.");
   }
 
@@ -120,25 +128,32 @@ export default function EditableCue({ games, initialCue, input }: EditableCuePro
     if (!cue.length || !name.trim()) return;
     setSaving(true);
     setSaveMessage("");
-    const saved = persistedCue
-      ? updateCueSheet({ ...persistedCue, ...input, name: name.trim(), games: cue })
-      : saveCueSheet({ ...input, name: name.trim(), games: cue });
-    const cloud = await saveCueSheetToCloud(saved);
-    const persisted = cloud.status === "synced"
-      ? { ...saved, cloudRevision: cloud.revision }
-      : saved;
-    if (cloud.status === "synced") cacheCueSheet(persisted);
-    setCue(persisted.games);
-    setPersistedCue(persisted);
-    setSavedId(saved.id);
-    setSaving(false);
-    setSaveMessage(
-      cloud.status === "synced"
-        ? "이 기기와 로그인한 계정에 저장했어요."
-        : cloud.status === "signed-out"
-          ? "이 기기에 저장했어요. 계정 저장은 로그인 후 이용할 수 있어요."
-          : "이 기기에는 저장했어요. 계정 저장은 잠시 후 다시 시도해주세요.",
-    );
+    setSaveError("");
+    try {
+      const saved = persistedCue
+        ? updateCueSheet({ ...persistedCue, ...input, name: name.trim(), games: cue })
+        : saveCueSheet({ ...input, name: name.trim(), games: cue });
+      const cloud = isSupabaseConfigured()
+        ? await saveCueSheetToCloud(saved).catch(() => ({ status: "failed" as const }))
+        : { status: "local" as const };
+      const persisted = cloud.status === "synced"
+        ? { ...saved, cloudRevision: cloud.revision }
+        : saved;
+      if (cloud.status === "synced") cacheCueSheet(persisted);
+      setCue((current) => current === cue ? persisted.games : current);
+      setPersistedCue(persisted);
+      setSaveMessage(
+        cloud.status === "local" ? "이 브라우저에만 저장했어요." : cloud.status === "synced"
+          ? "이 기기와 로그인한 계정에 저장했어요."
+          : cloud.status === "signed-out"
+            ? "이 기기에 저장했어요. 계정 저장은 로그인 후 이용할 수 있어요."
+            : "이 기기에는 저장했어요. 계정 저장은 잠시 후 다시 시도해주세요.",
+      );
+    } catch {
+      setSaveError("기기에 저장하지 못했어요. 브라우저 저장 권한과 여유 공간을 확인해주세요.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -200,46 +215,51 @@ export default function EditableCue({ games, initialCue, input }: EditableCuePro
                   <strong>{game.allocatedDuration}분</strong>
                   <button onClick={() => changeMinutes(index, 5)} aria-label="5분 늘리기">＋</button>
                 </div>
+                <button type="button" className={styles.swapButton} disabled={saving} aria-label={game.name + " 교체"} onClick={() => openPicker(index)}>교체</button>
                 <button className={styles.removeButton} onClick={() => remove(index)}>제외</button>
               </div>
             </article>
           ))}
         </section>
       ) : (
-        <section className={styles.emptyCue}><h2>큐시트가 비어 있어요.</h2><p>추천 조건에 딱 맞는 게임이 없어도 라이브러리에서 직접 추가할 수 있어요.</p><button type="button" onClick={() => setPickerOpen(true)}>게임 추가하기</button></section>
+        <section className={styles.emptyCue}><h2>큐시트가 비어 있어요.</h2><p>추천 조건에 딱 맞는 게임이 없어도 라이브러리에서 직접 추가할 수 있어요.</p><button type="button" onClick={() => openPicker(null)}>게임 추가하기</button></section>
       )}
 
       {cue.length > 0 && <section className={styles.addBar}>
         <div><strong>다른 게임도 섞어볼까요?</strong><span>라이브러리에서 검색해 큐시트에 바로 추가할 수 있어요.</span></div>
-        <button type="button" onClick={() => setPickerOpen(true)}>＋ 게임 추가</button>
+        <button type="button" onClick={() => openPicker(null)}>＋ 게임 추가</button>
       </section>}
 
-      {pickerOpen && createPortal(<div className={styles.modalBackdrop} role="presentation" onMouseDown={() => setPickerOpen(false)}>
-        <section className={styles.gameModal} role="dialog" aria-modal="true" aria-label="라이브러리에서 게임 추가" onMouseDown={(event) => event.stopPropagation()}>
+      {pickerOpen && createPortal(<div className={styles.modalBackdrop} role="presentation" onKeyDown={(event) => { if (event.key === "Escape") setPickerOpen(false); }} onMouseDown={() => setPickerOpen(false)}>
+        <section className={styles.gameModal} role="dialog" aria-modal="true" aria-label={slot ? "게임 교체" : "라이브러리에서 게임 추가"} onMouseDown={(event) => event.stopPropagation()}>
           <div className={styles.modalHead}>
-            <div><p>GAME LIBRARY</p><h2>큐시트에 추가할 게임 찾기</h2><span>전체 라이브러리를 검색하고, 필요하면 현재 행사 조건에 맞는 게임만 골라보세요.</span></div>
+            <div><p>GAME LIBRARY</p><h2>{slot ? slot.name + " 교체" : "큐시트에 추가할 게임 찾기"}</h2>
+              <span>{slot
+                ? `${slot.allocatedDuration}분 · ${slot.playMode === "team" ? "팀전" : "개인전"} 유지 · 같은 단계와 비슷한 시간의 게임부터 보여드려요.`
+                : "전체 라이브러리를 검색하고, 필요하면 현재 행사 조건에 맞는 게임만 골라보세요."}</span></div>
             <button type="button" onClick={() => setPickerOpen(false)} aria-label="게임 검색 닫기">×</button>
           </div>
           <div className={styles.modalTools}>
-            <input autoFocus value={gameQuery} onChange={(event) => setGameQuery(event.target.value)} placeholder="게임 이름 또는 설명으로 검색" aria-label="추가할 게임 검색" />
+            <input autoFocus value={gameQuery} onChange={(event) => setGameQuery(event.target.value)} placeholder="게임 이름 또는 설명으로 검색" aria-label="게임 검색" />
           </div>
           <div className={styles.modalFilters}>
             <div className={styles.matchingControl}>
               <div><strong>행사 조건 맞춤</strong><span>{input.people}명 · {input.mode === "both" ? "팀·개인 혼합" : input.mode === "team" ? "팀전" : "개인전"}</span></div>
-              <button className={onlyMatchingGames ? styles.matchSwitchActive : ""} type="button" role="switch" aria-checked={onlyMatchingGames} aria-label="행사 조건에 맞는 게임만 보기" onClick={() => setOnlyMatchingGames((current) => !current)}><i aria-hidden="true" /></button>
+              <button disabled={Boolean(slot)} className={slot || onlyMatchingGames ? styles.matchSwitchActive : ""} type="button" role="switch" aria-checked={Boolean(slot) || onlyMatchingGames} aria-label="행사 조건에 맞는 게임만 보기" onClick={() => setOnlyMatchingGames((current) => !current)}><i aria-hidden="true" /></button>
             </div>
             <div className={styles.phaseFilters} aria-label="게임 단계 필터">
               {(["all", "opening", "icebreak", "main", "finale"] as const).map((phase) => <button className={selectedPhase === phase ? styles.filterActive : ""} key={phase} type="button" onClick={() => setSelectedPhase(phase)}>{phase === "all" ? "전체 단계" : phaseLabels[phase]}</button>)}
             </div>
           </div>
-          <p className={styles.modalCount}>추가 가능한 게임 {addableGames.length}개{onlyMatchingGames && " · 현재 행사 조건 기준"}</p>
-          {addableGames.length ? <div className={styles.modalList}>{addableGames.map((game) => <article key={game.id}><div><span>{phaseLabels[game.phase]}</span>{game.source === "custom" && <b>내 게임</b>}</div><h3>{game.name}</h3><p>{game.description}</p><small>{game.duration}분 · {game.mode === "both" ? "팀·개인 가능" : game.mode === "team" ? "팀전" : "개인전"}</small><button type="button" onClick={() => addGame(game)}>큐시트에 추가</button></article>)}</div> : <div className={styles.modalEmpty}><strong>검색 조건에 맞는 게임이 없어요.</strong><span>검색어 또는 필터를 바꿔 다시 찾아보세요.</span><button type="button" onClick={() => { setGameQuery(""); setOnlyMatchingGames(false); setSelectedPhase("all"); }}>필터 초기화</button></div>}
+          <p className={styles.modalCount}>{slot ? "교체" : "추가"} 가능한 게임 {addableGames.length}개{onlyMatchingGames && " · 현재 행사 조건 기준"}</p>
+          {addableGames.length ? <div className={styles.modalList}>{addableGames.map((game) => <article key={game.id}><div><span>{phaseLabels[game.phase]}</span>{game.source === "custom" && <b>내 게임</b>}</div><h3>{game.name}</h3><p>{game.description}</p><small>{game.duration}분 · {game.mode === "both" ? "팀·개인 가능" : game.mode === "team" ? "팀전" : "개인전"}</small><button type="button" onClick={() => addGame(game)}>{slot ? "이 게임으로 교체" : "큐시트에 추가"}</button></article>)}</div> : <div className={styles.modalEmpty}><strong>검색 조건에 맞는 게임이 없어요.</strong><span>검색어 또는 필터를 바꿔 다시 찾아보세요.</span><button type="button" onClick={() => { setGameQuery(""); setOnlyMatchingGames(false); setSelectedPhase("all"); }}>필터 초기화</button></div>}
         </section>
       </div>, document.body)}
 
       <section className={styles.savePanel}>
-        <div><label htmlFor="cue-name">행사 플랜 이름</label><input id="cue-name" value={name} onChange={(event) => { setName(event.target.value); setSavedId(null); }} /></div>
+        <div><label htmlFor="cue-name">행사 플랜 이름</label><input id="cue-name" value={name} onChange={(event) => { setName(event.target.value); }} /></div>
         <button onClick={save} disabled={!cue.length || !name.trim() || Boolean(savedId) || saving}>{savedId ? "저장 완료" : saving ? "저장 중…" : "행사 플랜 저장"}</button>
+        {saveError && <p role="alert">{saveError}</p>}
         {savedId && <p className={styles.savedMessage}>{saveMessage} <Link href={`/play/${savedId}`}>지금 진행 시작 →</Link></p>}
       </section>
 
