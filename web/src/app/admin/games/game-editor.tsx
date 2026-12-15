@@ -1,5 +1,7 @@
 "use client";
 
+import { editorAccess, enqueueGame, synchronizeGames } from "@/lib/admin-queue";
+import QueueStatus from "../queue-status";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -60,6 +62,7 @@ type EditableGameRow = {
   preparations: string[];
   rule_steps: string[];
   series: string[];
+  updated_at: string;
   source: "official" | "user";
   moderation_status: "archived" | "draft" | "pending_review" | "published" | "rejected";
   submission_note: string | null;
@@ -85,6 +88,7 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
   const [access, setAccess] = useState<AdminAccess | null>(null);
   const [loaded, setLoaded] = useState(editorMode === "create");
   const [loadError, setLoadError] = useState("");
+  const [lastUpdate, setLastUpdate] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [archetype, setArchetype] = useState<Archetype>("TALK");
@@ -113,20 +117,70 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const [draftKey, setDraftKey] = useState("");
+  const [draftStatus, setDraftStatus] = useState("");
+  const [registrationId, setRegistrationId] = useState("");
+  const [queued, setQueued] = useState(false);
+  const formData = {
+    name, description, archetype, origin, selectedSeries, phase, duration, mode, energy,
+    difficulty, selectedPlaces, selectedContexts, peopleMin, peopleMax, preparations,
+    hostScript, steps, items, publishNow,
+  };
+  type GameDraft = typeof formData;
+  const snapshot = JSON.stringify({ ...formData, registrationId });
+
+  useEffect(() => {
+    if (!draftKey || queued) return;
+    try {
+      localStorage.setItem(draftKey, snapshot);
+      queueMicrotask(() => setDraftStatus("이 기기에 자동 저장됨"));
+    } catch {
+      queueMicrotask(() => setDraftStatus("기기 저장 공간을 확인하세요. 자동 저장 실패"));
+    }
+  }, [draftKey, snapshot, queued]);
+
   useEffect(() => {
     let active = true;
 
     async function load() {
-      const currentAccess = await getAdminAccess();
+      const currentAccess = editorMode === "create" ? await editorAccess() : await getAdminAccess();
       if (!active) return;
+      if (currentAccess.status === "admin" && editorMode === "create") {
+        const key = "recplus:new-game:v1:" + currentAccess.userId;
+        const saved = localStorage.getItem(key);
+        const draft = saved ? JSON.parse(saved) as GameDraft & { registrationId?: string } : null;
+        setRegistrationId(draft?.registrationId ?? `official-${crypto.randomUUID()}`);
+        if (draft) {
+          setName(draft.name);
+          setDescription(draft.description);
+          setArchetype(draft.archetype);
+          setOrigin(draft.origin);
+          setSelectedSeries(draft.selectedSeries);
+          setPhase(draft.phase);
+          setDuration(draft.duration);
+          setMode(draft.mode);
+          setEnergy(draft.energy);
+          setDifficulty(draft.difficulty);
+          setSelectedPlaces(draft.selectedPlaces);
+          setSelectedContexts(draft.selectedContexts);
+          setPeopleMin(draft.peopleMin);
+          setPeopleMax(draft.peopleMax);
+          setPreparations(draft.preparations);
+          setHostScript(draft.hostScript);
+          setSteps(draft.steps);
+          setItems(draft.items);
+          setPublishNow(draft.publishNow);
+        }
+        setDraftKey(key);
+      }
       setAccess(currentAccess);
       if (currentAccess.status !== "admin" || editorMode !== "edit" || !gameId) return;
 
       const supabase = createSupabaseBrowserClient();
       const { data, error: gameError } = await supabase
         .from("games")
-        .select("name, archetype, origin, series, phase, duration_minutes, places, mode, energy, description, host_script, rule_steps, people_min, people_max, contexts, preparations, difficulty, source, visibility, moderation_status, submission_note, submitted_at, sharing_consent_at, review_note, game_items ( id, kind, prompt, answer, hint, position )")
-        .eq("id", gameId)
+        .select("updated_at, name, archetype, origin, series, phase, duration_minutes, places, mode, energy, description, host_script, rule_steps, people_min, people_max, contexts, preparations, difficulty, source, visibility, moderation_status, submission_note, submitted_at, sharing_consent_at, review_note, game_items ( id, kind, prompt, answer, hint, position )")
+        .eq("id", gameId).is("trashed_at", null)
         .single();
 
       if (!active) return;
@@ -136,6 +190,7 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
       }
 
       const game = data as unknown as EditableGameRow;
+      setLastUpdate(game.updated_at);
       setName(game.name);
       setDescription(game.description);
       setArchetype(game.archetype);
@@ -170,9 +225,19 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
       setLoaded(true);
     }
 
-    void load();
+    void load().catch(() => { if (active) setLoadError("기기 저장소와 네트워크 연결을 확인해 주세요."); });
     return () => { active = false; };
   }, [editorMode, gameId]);
+
+  useEffect(() => {
+    if (access?.status !== "admin") return;
+    const { data } = createSupabaseBrowserClient().auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || (session && session.user.id !== access.userId)) {
+        setAccess({ status: "signed-out" });
+      }
+    });
+    return () => data.subscription.unsubscribe();
+  }, [access]);
 
   function togglePlace(place: Place) {
     setSelectedPlaces((current) => current.includes(place) ? current.filter((item) => item !== place) : [...current, place]);
@@ -219,12 +284,12 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
     if (peopleMin < 1 || peopleMax < peopleMin) return setError("권장 인원 범위를 다시 확인해주세요.");
     if (preparedItems.some((item) => item.kind === "quiz" && !item.answer)) return setError("퀴즈 문항에는 정답을 입력해주세요.");
 
-    const currentAccess = await getAdminAccess();
-    if (currentAccess.status !== "admin") return setError("관리자 권한을 다시 확인해주세요.");
+    if (saving || access?.status !== "admin") return;
+    if (editorMode === "edit" && !navigator.onLine) return setError("기존 게임 수정은 연결 후 저장해 주세요.");
 
     setSaving(true);
     const supabase = createSupabaseBrowserClient();
-    const id = editorMode === "create" ? `official-${crypto.randomUUID()}` : gameId;
+    const id = editorMode === "create" ? registrationId : gameId;
     if (!id) {
       setSaving(false);
       setError("게임 식별자를 확인하지 못했어요.");
@@ -252,6 +317,21 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
       difficulty,
     };
 
+    if (editorMode === "create") {
+      try {
+        await enqueueGame({ p_actor: access.userId, p_game: gamePayload, p_items: preparedItems, p_publish: publishNow });
+      } catch {
+        setSaving(false);
+        setError("기기에 등록 대기 항목을 저장할 수 없어요. 저장 공간을 확인하세요.");
+        return;
+      }
+      setQueued(true);
+      if (localStorage.getItem(draftKey) === snapshot) localStorage.removeItem(draftKey);
+      void synchronizeGames().catch(() => setError("연결 후 다시 시도해 주세요."));
+      window.scrollTo(0, 0);
+      return;
+    }
+
     // The creation RPC rebuilds the entire item set. Existing official games
     // keep their item IDs and are managed independently in the CMS.
     const { error: saveError } = editorMode === "edit" && gameSource === "official"
@@ -260,7 +340,7 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
           visibility: publishNow ? "public" : "private",
           moderation_status: publishNow ? "published" : "draft",
           published_at: publishNow ? new Date().toISOString() : null,
-        }).eq("id", id).eq("source", "official").select("id").single()
+        }).eq("id", id).eq("source", "official").eq("updated_at", lastUpdate).is("trashed_at", null).select("id").single()
       : await supabase.rpc("save_admin_game", {
           p_game: gamePayload,
           p_items: preparedItems,
@@ -268,7 +348,7 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
         });
     if (saveError) {
       setSaving(false);
-      setError("게임과 문제팩을 저장하지 못했어요. 최신 DB 마이그레이션과 관리자 권한을 확인해주세요.");
+      setError(saveError.code === "PGRST116" ? "다른 기기에서 변경된 게임입니다. 새로고침 후 다시 확인하세요." : "저장하지 못했어요. 연결과 관리자 권한을 확인해주세요.");
       return;
     }
 
@@ -299,6 +379,7 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
     router.refresh();
   }
 
+  if (!access && loadError) return <main className={styles.state}>{loadError}</main>;
   if (!access) return <main className={styles.state}>관리자 권한을 확인하고 있어요…</main>;
   if (access.status !== "admin") return <main className={styles.state}><span>🔐</span><h1>관리자만 게임을 {editorMode === "create" ? "등록" : "수정"}할 수 있어요.</h1><p>관리자 역할을 연결한 뒤 다시 시도해주세요.</p><Link href="/admin">관리 화면으로</Link></main>;
   if (loadError) return <main className={styles.state}><span>⚠️</span><h1>게임을 열 수 없어요.</h1><p>{loadError}</p><Link href="/admin">관리 화면으로</Link></main>;
@@ -308,9 +389,16 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
   return (
     <main className={styles.page}>
       <div className={styles.header}><Link href="/admin">← 관리 화면</Link><span>{creating ? "공식 게임 등록" : gameSource === "user" ? "사용자 게임 검수" : "공식 게임 편집"}</span></div>
-      <form className={styles.form} onSubmit={submit}>
+      {creating && <QueueStatus owner={access.userId} />}
+      {queued ? <section className={styles.section}>
+        <h2>“{name}” 등록 요청을 기기에 저장했어요.</h2>
+        {error && <p role="alert">{error}</p>}
+        <p>대기 목록이 비면 서버 저장이 완료된 상태입니다.</p>
+        <button type="button" className={styles.submit} onClick={() => window.location.reload()}>다음 게임 등록</button>
+      </section> : <form className={styles.form} onSubmit={submit}>
         <section className={styles.intro}><h1>{creating ? "공식 게임 등록" : gameSource === "user" ? "사용자 게임 검수" : "공식 게임 수정"}</h1><span>{creating ? "진행 방법과 첫 문항을 입력하세요. 등록 후에도 문항을 추가할 수 있어요." : gameSource === "user" ? "제출 내용과 공개 동의를 확인하세요." : "기본 정보와 규칙을 수정하세요. 문항은 콘텐츠 관리에서 따로 편집할 수 있어요."}</span></section>
 
+        {creating && <small role="status">{draftStatus}</small>}
         {gameSource === "user" && <section className={`${styles.section} ${editorStyles.reviewPanel}`}>
           <h2>제출 및 동의 기록</h2>
           <dl><div><dt>현재 상태</dt><dd>{moderationStatus}</dd></div><div><dt>제출 시각</dt><dd>{submittedAt ? new Date(submittedAt).toLocaleString("ko-KR") : "기록 없음"}</dd></div><div><dt>공개 동의</dt><dd>{sharingConsentAt ? new Date(sharingConsentAt).toLocaleString("ko-KR") : "동의 기록 없음"}</dd></div></dl>
@@ -362,7 +450,7 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
         {gameSource === "official" && <label className={styles.publish}><input type="checkbox" checked={publishNow} onChange={(event) => setPublishNow(event.target.checked)} /><span><b>{creating ? "등록 직후 라이브러리에 공개" : "저장 후 라이브러리에 공개"}</b><small>끄면 라이브러리에서 숨긴 초안으로 저장합니다.</small></span></label>}
         {error && <p className={styles.error} role="alert">{error}</p>}
         <button className={styles.submit} type="submit" disabled={saving}>{saving ? "저장 중…" : gameSource === "user" ? "검수 내용 저장 →" : publishNow ? (creating ? "공식 게임 등록 및 공개 →" : "변경사항 저장 및 공개 →") : "초안으로 저장 →"}</button>
-      </form>
+      </form>}
     </main>
   );
 }

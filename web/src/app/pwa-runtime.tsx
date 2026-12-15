@@ -1,5 +1,6 @@
 "use client";
 
+import { synchronizeGames } from "@/lib/admin-queue";
 import { useEffect, useState } from "react";
 
 /** 배포 환경에서만 서비스 워커를 등록해 개발 중 오래된 번들 캐시를 방지합니다. */
@@ -7,8 +8,14 @@ export default function PwaRuntime() {
   const [online, setOnline] = useState(true);
 
   useEffect(() => {
+    function syncGames() {
+      void synchronizeGames().catch(() => { /* Retry when this device is ready. */ });
+    }
+    const retry = window.setInterval(syncGames, 30000);
+    window.addEventListener("focus", syncGames);
     function syncConnection() {
       setOnline(navigator.onLine);
+      if (navigator.onLine) syncGames();
     }
 
     syncConnection();
@@ -22,6 +29,8 @@ export default function PwaRuntime() {
     }
 
     return () => {
+      window.clearInterval(retry);
+      window.removeEventListener("focus", syncGames);
       window.removeEventListener("online", syncConnection);
       window.removeEventListener("offline", syncConnection);
     };

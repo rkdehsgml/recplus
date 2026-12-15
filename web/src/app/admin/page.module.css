@@ -32,3 +32,6 @@
   .page .row { flex-direction:column; align-items:flex-start; }
   .rowActions { width:100%; flex-wrap:wrap; }
 }
+
+.search { margin-top:18px; width:min(100%,400px); border:1px solid var(--line); border-radius:14px; padding:12px 15px; font:inherit; background:var(--surface-muted); }
+.rowActions { flex-wrap:wrap; }

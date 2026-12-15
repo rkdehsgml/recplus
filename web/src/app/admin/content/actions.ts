@@ -5,6 +5,7 @@ import { itemKey, maxBatch, validateDraft, type Draft } from "@/lib/content-item
 import { gameItems } from "./data";
 
 export type Change =
+  | { type: "classify"; ids: string[]; category: string; difficulty: string }
   | { type: "insert"; rows: Draft[] }
   | { type: "edit"; id: string; row: Draft }
   | { type: "delete"; id: string }
@@ -19,12 +20,25 @@ export async function changeContent(gameId: string, revision: number, change: Ch
   if (!gameId || typeof gameId !== "string" || !change || typeof change !== "object") return failed;
 
   const { data: game } = await client.from("games").select("revision")
-    .eq("id", gameId).eq("source", "official").single();
+    .eq("id", gameId).eq("source", "official").is("trashed_at", null).single();
   if (!game || game.revision !== revision) return conflict;
 
   const content = await gameItems(client, gameId);
   if (!content) return failed;
   const { items, hasMetadata } = content;
+  if (change.type === "classify") {
+    const { ids, category, difficulty } = change;
+    if (!hasMetadata || !Array.isArray(ids) || !ids.length || ids.length > 20 ||
+      typeof category !== "string" || category.length > 60 || (!category.trim() && !difficulty) ||
+      !["", "easy", "moderate", "advanced"].includes(difficulty)) return failed;
+    const known = new Set(items.map(item => item.id));
+    if (!ids.every(id => known.has(id))) return conflict;
+    const { error, data } = await client.from("game_items").update({
+      ...(category.trim() && { category: category.trim() }),
+      ...(difficulty && { difficulty }),
+    }).eq("game_id", gameId).in("id", ids).select("id");
+    return error ? failed : data.length === ids.length ? null : conflict;
+  }
   const index = "id" in change ? items.findIndex(item => item.id === change.id) : -1;
   if (change.type !== "insert" && index < 0) return conflict;
 

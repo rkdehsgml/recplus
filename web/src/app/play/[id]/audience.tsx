@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { MediaFile, type Media } from "@/app/ui/item-media";
 import { standings } from "@/lib/audience";
 import styles from "./page.module.css";
 
@@ -10,6 +11,7 @@ type ScreenProps = {
   position: string;
   time: string;
   prompt: string;
+  images: Media[];
   rules: string[];
   winner?: string;
   scores: { name: string; score: number }[];
@@ -25,7 +27,7 @@ const notes: Record<ScreenMode, string> = {
   draw: "당첨자를 뽑으면 관객 화면에도 바로 표시돼요.",
 };
 
-export default function Audience({ game, position, time, prompt, rules, winner, scores }: ScreenProps) {
+export default function Audience({ game, position, time, prompt, images, rules, winner, scores }: ScreenProps) {
   const [screen, setScreen] = useState<Window | null>(null);
   const [mode, setMode] = useState<keyof typeof labels>("standby");
   const [blocked, setBlocked] = useState(false);
@@ -88,7 +90,8 @@ export default function Audience({ game, position, time, prompt, rules, winner, 
             {mode === "game" && <>
               <h1 style={{ margin: 0, fontSize: prompt ? "5vmin" : "9vmin" }}>{game}</h1>
               {prompt && <strong style={{ fontSize: prompt.length > 65 ? "5vmin" : "8vmin" }}>{prompt}</strong>}
-              <strong style={{ fontSize: "16vmin", fontVariantNumeric: "tabular-nums",
+              {images.map(image => <MediaFile key={image.object_path} media={image} projection />)}
+              <strong style={{ fontSize: images.length ? "8vmin" : "16vmin", fontVariantNumeric: "tabular-nums",
                 color: time === "00:00" ? "#ff6961" : "#8bc7ff" }}>{time}</strong>
             </>}
             {mode === "scores" && <>
