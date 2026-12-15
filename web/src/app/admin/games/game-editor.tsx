@@ -352,7 +352,7 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
       return;
     }
 
-    router.replace("/admin");
+    router.replace("/admin/games");
     router.refresh();
   }
 
@@ -375,7 +375,7 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
       setError("검토 결과를 저장하지 못했어요. 동의 기록과 현재 검수 상태를 확인해주세요.");
       return;
     }
-    router.replace("/admin");
+    router.replace("/admin/games");
     router.refresh();
   }
 
@@ -388,7 +388,7 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
   const creating = editorMode === "create";
   return (
     <main className={styles.page}>
-      <div className={styles.header}><Link href="/admin">← 관리 화면</Link><span>{creating ? "공식 게임 등록" : gameSource === "user" ? "사용자 게임 검수" : "공식 게임 편집"}</span></div>
+      <div className={styles.header}><Link href="/admin/games">← 게임 편집</Link><span>{creating ? "공식 게임 등록" : gameSource === "user" ? "사용자 게임 검수" : "공식 게임 편집"}</span></div>
       {creating && <QueueStatus owner={access.userId} />}
       {queued ? <section className={styles.section}>
         <h2>“{name}” 등록 요청을 기기에 저장했어요.</h2>

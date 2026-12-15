@@ -15,6 +15,7 @@ export type EventTeam = {
 };
 
 export type RecommendedGame = GameDefinition & {
+  selectedItemIds?: string[];
   allocatedDuration: number;
   reason: string;
   /** The scoring/operation mode selected for this entry in the cue sheet. */

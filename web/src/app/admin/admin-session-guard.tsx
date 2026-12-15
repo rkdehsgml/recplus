@@ -23,10 +23,12 @@ export default function AdminSessionGuard({ children }: AdminSessionGuardProps) 
     let active = true;
 
     async function confirmAdminSession() {
-      if (!navigator.onLine && window.location.pathname === "/admin/games/new") return;
+      // Keep an already authorized workspace mounted during a connection loss.
+      // A real sign-out still goes through the auth listener below.
+      if (!navigator.onLine) return;
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError || !userData.user) {
-        if (active && (window.location.pathname !== "/admin/games/new" || (navigator.onLine && !userError?.name.includes("Retryable")))) leaveAdmin();
+        if (active && navigator.onLine && !userError?.name.includes("Retryable")) leaveAdmin();
         return;
       }
 
@@ -36,7 +38,7 @@ export default function AdminSessionGuard({ children }: AdminSessionGuardProps) 
         .eq("user_id", userData.user.id)
         .maybeSingle();
 
-      if (roleError && window.location.pathname === "/admin/games/new" && !roleError.code) return;
+      if (roleError && (!navigator.onLine || !roleError.code)) return;
       if (active && (roleError || role?.role !== "admin")) leaveAdmin();
     }
 

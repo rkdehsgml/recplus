@@ -1,5 +1,6 @@
 "use client";
 
+import Choices from "@/app/admin/choices";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -192,16 +193,10 @@ export default function Library({ game, games, items }: { game: string; games: M
       </section>
       <section>
         <h2>문항 연결</h2>
-        <label>공식 게임<select value={game} onChange={e => router.push("/admin/media?game=" + encodeURIComponent(e.target.value))}>
-          {games.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
-        </select></label>
-        <label>문항 · 미연결 {items.length - linked.size}개<select value={item} onChange={e => setItem(e.target.value)}>
-          {items.map((row,i) => <option key={row.id} value={row.id}>{i+1}. {row.prompt}{linked.has(row.id) ? " · 연결됨" : ""}</option>)}
-        </select></label>
+        <div>공식 게임<Choices searchable label="공식 게임" value={game} change={e => router.push("/admin/media?game=" + encodeURIComponent(e))} options={games.map(row => ({value:row.id,label:row.name}))} /></div>
+        <div>문항 · 미연결 {items.length - linked.size}개<Choices searchable label="문항 선택" value={item} change={e => setItem(e)} options={items.map((row,i) => ({value:row.id,label:(i+1)+". "+row.prompt+(linked.has(row.id) ? " · 연결됨" : "")}))} /></div>
         <Link href={"/admin/content?game=" + encodeURIComponent(game)}>문항 관리 →</Link>
-        <label>표시 단계<select value={stage} onChange={e => setStage(e.target.value as Stage)}>
-          {Object.entries(stages).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select></label>
+        <div>표시 단계<Choices label="표시 단계" value={stage} change={e => setStage(e as Stage)} options={Object.entries(stages).map(([value,label]) => ({value,label}))} /></div>
         {connected.map(row => <div className={styles.row} key={row.position}>
           <button type="button" className={styles.linked} onClick={() => {
             setSelected(row.asset_id);

@@ -11,6 +11,7 @@ import { guestPlans, type SavedCueSheet, type SavedCueSheetGame } from "@/lib/cu
 import { loadCloudCueSheet } from "@/lib/event-plan-store";
 import { createItemOrders, gameItemsFor, orderedGameItems, type ItemOrderByGame } from "@/lib/game-catalog";
 import type { GameDefinition } from "@/lib/game-types";
+import { selectedQuestions } from "@/lib/question-selection";
 import { currentItemsFor, type ItemPacksByGame } from "@/lib/item-packs";
 import { clearCloudPlaySession, loadCloudPlaySession, savePlaySessionToCloud } from "@/lib/play-session-store";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -82,7 +83,9 @@ function withCurrentCatalog(cue: SavedCueSheet, officialGames: GameDefinition[],
         reason: game.reason,
         playMode: game.playMode ?? playModeFor(latest, cue.mode),
         planItemId: game.planItemId,
-        items: currentItemsFor(latest, packs, catalog),
+        selectedItemIds: game.selectedItemIds,
+        prompts: game.selectedItemIds ? [] : latest.prompts,
+        items: selectedQuestions(currentItemsFor(latest, packs, catalog), game.selectedItemIds),
       };
     }),
   };
@@ -433,6 +436,7 @@ export default function PlayContent({ id }: { id: string }) {
             return player && <li key={id}>{player.name.trim() || `참가자 ${playerNumber(player)}`}</li>;
           })}</ol></details>}
         </article>
+        {game.selectedItemIds && orderedItems.length < game.selectedItemIds.length && <p role="status">선택한 문항 중 {game.selectedItemIds.length - orderedItems.length}개를 찾을 수 없어 제외했어요. 행사 편집에서 다시 선택할 수 있어요.</p>}
         {item && <article className={styles.prompt}>
           <span>{item.kind === "host-only" ? "MC 전용 제시어" : item.kind === "quiz" ? "문제 카드" : "질문 카드"}</span>
           {item.kind === "host-only" && <p className={styles.hostOnly}>참가자에게 보이지 않게 진행자만 확인하세요.</p>}

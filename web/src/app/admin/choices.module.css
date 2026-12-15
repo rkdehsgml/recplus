@@ -1,0 +1,13 @@
+.group,.field {display:flex;min-width:0;max-width:100%;gap:5px;flex-wrap:wrap}
+.field {flex:1 1 200px}
+.field>button,.group>button,.options>button {background:#f0f4fa;color:#294767;border-radius:11px;padding:10px 13px;font-weight:600;font-size:14px;cursor:pointer;text-align:left}
+.field>button {display:flex;align-items:center;justify-content:space-between;width:100%;min-width:0;gap:12px;border:1px solid #dce4ee;background:white}
+.field>button span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.field>.menu[open] {display:flex;flex-direction:column;inset:0;margin:auto;border:none;border-radius:22px;padding:20px;width:min(94vw,490px);max-height:78dvh;gap:12px;color:#182637;background:white;box-shadow:0 20px 70px #10284d33}
+.menu::backdrop {background:#101d375c}
+.menu header {display:flex;align-items:center;justify-content:space-between;font-size:18px}
+.menu input[type=search] {padding:12px 14px;border:1px solid #ccd7e6;border-radius:12px;width:100%}
+.options {overflow:auto;overscroll-behavior:contain;display:grid;gap:4px}
+.options>button {justify-content:flex-start;background:white;overflow-wrap:anywhere}
+.group button[aria-pressed=true],.options button[aria-pressed=true] {background:#0067c9;color:white}
+.options button[aria-pressed=true]::before {content:"✓ ";margin-right:8px}

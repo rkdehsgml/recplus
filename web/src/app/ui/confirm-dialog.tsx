@@ -78,7 +78,7 @@ export default function ConfirmDialog({
         <p className={styles.description} id={descriptionId}>{description}</p>
         <div className={styles.actions}>
           <button className={styles.cancel} disabled={isConfirming} onClick={onCancel} ref={cancelRef} type="button">{cancelLabel}</button>
-          <button className={styles.confirm} disabled={isConfirming} onClick={onConfirm} type="button">{isConfirming ? "삭제 중…" : confirmLabel}</button>
+          <button className={styles.confirm} disabled={isConfirming} onClick={onConfirm} type="button">{isConfirming ? "처리 중…" : confirmLabel}</button>
         </div>
       </section>
     </div>,

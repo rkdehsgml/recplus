@@ -53,8 +53,8 @@ export default function QueueStatus({ owner }: { owner: string }) {
   }
 
   return <aside className={styles.panel} aria-live="polite">
-    <strong>{entries ? entries.length ? `서버 저장 대기 ${entries.length}건` : "서버 저장 대기 없음" : "기기 저장소 확인 중…"}</strong>
-    <span>{ready ? "오프라인 등록 준비 완료" : "오프라인 화면 준비 중"}</span>
+    <strong>{entries ? entries.length ? `신규 게임 등록 대기 ${entries.length}건` : "신규 게임 등록 대기 없음" : "기기 저장소 확인 중…"}</strong>
+    <span>{ready ? "오프라인 등록 준비 완료" : "오프라인 등록 화면 준비 중"}</span>
     {entries?.map(({ request, failure }) => <div key={request.p_game.id}>
       {request.p_game.name} · {failure ?? "연결 후 자동 전송"}
       <button type="button" onClick={() => void retry(request.p_game.id)}>다시 시도</button>

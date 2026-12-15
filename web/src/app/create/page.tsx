@@ -41,6 +41,7 @@ function WithSelection({ id }: { id: string }) {
 
 function CreateForm({ selected }: { selected?: GameDefinition }) {
   const router = useRouter();
+  const pick = useSearchParams().get("pick");
   const range = selected?.profile?.people;
   const teamRange = selected?.profile?.recommendedTeams;
   const initialPeople = Math.max(range?.min ?? 1, Math.min(20, range?.max ?? 20));
@@ -91,6 +92,7 @@ function CreateForm({ selected }: { selected?: GameDefinition }) {
     const params = new URLSearchParams({ place, people: String(people), mode, time: String(time) });
     if (mode !== "personal") params.set("teams", JSON.stringify(teamNames.map((name, index) => ({ id: `team-${index + 1}`, name: name.trim() || `${index + 1}조` }))));
     if (selected) params.set("game", selected.id);
+    if (selected && pick) params.set("pick",pick);
     router.push(`/create/result?${params.toString()}`);
   }
 
@@ -112,7 +114,7 @@ function CreateForm({ selected }: { selected?: GameDefinition }) {
 
         {selected && <div className={styles.selection}>
           <div><GameCover game={selected} sizes="76px" /></div>
-          <span><b>선택한 게임 · {selected.name}</b>
+          <span><b>선택한 게임 · {selected.name}{pick && " · 문항 선택됨"}</b>
           <small>{gamePeopleLabel(selected)} · {gameTeamLabel(selected)} · {selected.places.map(place => placeLabels[place]).join(", ")}</small></span>
           <button onClick={() => router.replace("/create")} aria-label="선택한 게임 해제">×</button>
         </div>}

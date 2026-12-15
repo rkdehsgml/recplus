@@ -8,6 +8,7 @@ import { places, type Place } from "@/lib/game-types";
 import { useGameCatalog } from "@/lib/use-game-catalog";
 import { useCustomGames } from "@/lib/use-custom-games";
 import type { EventTeam } from "@/engine/recommend";
+import { readSelection } from "@/lib/question-selection";
 import EditableCue from "./editable-cue";
 import styles from "./page.module.css";
 
@@ -51,14 +52,18 @@ export default function ResultContent() {
     return <main className={styles.page}><section className={styles.intro}><h1>행사 플랜</h1><p role="status">모임 조건에 맞는 게임을 고르고 있어요…</p></section></main>;
   }
   const cueKey = params.toString();
+  const token = params.get("pick");
+  const ids = token && selectedId ? readSelection(token,selectedId) : undefined;
+  const initialCue = ids ? cue.map(g => g.id === selectedId ? {...g,selectedItemIds:ids} : g) : cue;
 
   return (
     <main className={styles.page}>
-      <div className={styles.contextAction}><Link href={selectedId ? `/create?game=${encodeURIComponent(selectedId)}` : "/create"}>‹ 조건 수정</Link></div>
+      <div className={styles.contextAction}><Link href={selectedId ? `/create?game=${encodeURIComponent(selectedId)}${token ? "&pick=" + encodeURIComponent(token) : ""}` : "/create"}>‹ 조건 수정</Link></div>
       {selected && !cue.some(game => game.id === selectedId) && <p role="status" className={styles.excluded}>
         {selected.name}은 선택한 장소, 인원 또는 진행 방식과 맞지 않아 제외했어요. 조건을 수정하면 다시 추천받을 수 있어요.
       </p>}
-      <EditableCue key={cueKey} initialCue={cue} input={input} games={games} />
+      {token && !ids && <p role="alert">이 탭에 선택 기록이 없어 전체 문항으로 설정됐어요. 저장 전에 문항을 다시 선택해주세요.</p>}
+      <EditableCue key={cueKey} initialCue={initialCue} input={input} games={games} />
     </main>
   );
 }

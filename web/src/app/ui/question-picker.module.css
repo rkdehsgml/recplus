@@ -1,0 +1,28 @@
+.picker[open] { position:fixed; inset:0; margin:auto; width:min(580px,96vw); height:min(740px,94dvh); max-height:96dvh; padding:0; border:0; border-radius:22px; background:white; color:#182940; display:flex; flex-direction:column; font-size:15px; box-shadow:0 20px 80px #10203b33; }
+.picker::backdrop {background:#0b183788}
+.picker header,.picker footer,.fields>div {display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.picker header,.picker footer {padding:15px 20px;justify-content:space-between}
+.picker header strong {font-size:19px;flex:1}
+.picker footer span {margin-right:auto;font-weight:700;color:#005fba}
+.picker button,.picker input {font:inherit; color:#28476a; padding:9px 12px; min-height:38px;border:0; border-radius:10px;background:#eef3fa;cursor:pointer}
+.picker button:hover {background:#dcebff}
+.picker button[aria-pressed=true],.picker footer button:last-child {background:#0067cf;color:white}
+.picker button:disabled {opacity:.45;cursor:default}
+.fields {padding:0 20px 12px;display:grid;gap:10px}
+.fields input {background:white;border:1px solid #cdd7e4;cursor:text;min-width:0;width:100%}
+.fields input[type=number] {width:76px}
+.picker small {display:block;font-size:13px;color:#50617a}
+.rows {overflow:auto;overscroll-behavior:contain;flex:1;border-block:1px solid #e2e7ef}
+.rows button,.rows button[aria-pressed=true] {width:100%;display:flex;align-items:center;gap:12px;padding:14px 20px;text-align:left;background:white;color:#243853;border-radius:0;border-bottom:1px solid #edf0f6;overflow-wrap:anywhere}
+.rows button[aria-pressed=true] {background:#edf6ff;color:#004f9f}
+.rows i {flex:none;display:grid;place-items:center;border-radius:7px;border:1px solid #b1bfd1;width:23px;height:23px;font-style:normal}
+.rows [aria-pressed=true] i {background:#0067cf;color:white;border-color:transparent}
+.rows p {padding:20px}
+@media(max-width:520px),(max-height:600px) {
+ .picker[open] {font-size:13px}
+ .picker header,.picker footer,.fields {padding:8px 12px}
+ .picker button {padding:8px}
+ .fields {gap:6px}
+ .fields input[type=number] {width:60px;padding:6px}
+}
+@media(max-height:500px){.fields {max-height:34dvh;overflow:auto}}

@@ -1,8 +1,9 @@
 import type { EventTeam, RecommendedGame, RecommendationInput } from "@/engine/recommend";
 import { places, type Place } from "@/lib/game-types";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { cacheCueSheet, getCueSheet, guestPlans, type SavedCueSheet, type SavedCueSheetGame } from "./cuesheets";
-import { adoptLocalJournal } from "./event-journal";
+import { deleteCueSheet, cacheCueSheet, getCueSheet, guestPlans, type SavedCueSheet, type SavedCueSheetGame } from "./cuesheets";
+import { clearPlaySession } from "./play-session";
+import { adoptLocalJournal, clearDeviceJournal } from "./event-journal";
 import { eventGroups, type EventGroup, type EventPlanConditionCompletionState } from "./event-plan-contract";
 import { gameFromDatabaseRow, type DatabaseGameRow } from "./game-database";
 
@@ -11,9 +12,9 @@ type CloudSaveResult =
   | { status: "signed-out" }
   | { status: "failed" };
 
-type CloudDeleteResult = "deleted" | "signed-out" | "failed";
 
 type CloudPlanGameRow = {
+  selected_item_ids?: string[] | null;
   play_mode?: "team" | "personal";
   allocated_minutes: number | null;
   game_id: string;
@@ -114,11 +115,11 @@ function cloudRowToCueSheet(row: CloudPlanRow): SavedCueSheet | null {
   const sameRevision = local?.cloudRevision === row.revision;
   const games = (row.event_plan_games ?? [])
     .sort((left, right) => left.position - right.position)
-    .map((game) => {
+    .map((game): SavedCueSheetGame | null => {
       const entry = gameFromSnapshot(game, row.mode as RecommendationInput["mode"]);
       const mode =
         game.play_mode ?? (sameRevision && local?.games.find((g) => g.planItemId === game.plan_item_id)?.playMode);
-      return entry && mode ? { ...entry, playMode: mode } : entry;
+      return entry ? { ...entry, ...(mode ? { playMode: mode } : {}), selectedItemIds: game.selected_item_ids ?? undefined } : null;
     })
     .filter((game): game is SavedCueSheetGame => Boolean(game));
   const teams = Array.isArray(row.teams) ? row.teams.filter(isTeam) : undefined;
@@ -200,12 +201,18 @@ export async function saveCueSheetToCloud(cue: SavedCueSheet): Promise<CloudSave
         game_id: game.id,
         allocated_minutes: game.allocatedDuration,
         play_mode: game.playMode,
+        selected_item_ids: game.selectedItemIds ?? null,
       })),
     },
     p_expected_revision: cue.cloudRevision ?? null,
     p_request_id: window.crypto.randomUUID(),
   };
-  const result = await supabase.rpc("save_event_plan_details", args);
+  const custom = cue.games.some(game => game.selectedItemIds);
+  let result = await supabase.rpc("save_event_plan_questions", args);
+  if (result.error?.code === "PGRST202") {
+    if (custom) return { status: "failed" };
+    result = await supabase.rpc("save_event_plan_details", args);
+  }
   const legacy = result.error?.code === "PGRST202";
   const { data, error } = legacy ? await supabase.rpc("save_event_plan", args) : result;
   if (error || !isRecord(data) || !Number.isInteger(data.revision)) return { status: "failed" };
@@ -252,26 +259,42 @@ export async function syncLocalCueSheetsToCloud(existingCloud?: SavedCueSheet[])
   return results.every((result) => result.status === "synced");
 }
 
-export async function deleteCueSheetFromCloud(cue: SavedCueSheet): Promise<CloudDeleteResult> {
-  const supabase = createSupabaseBrowserClient();
-  const { data: userData, error: userError } = await supabase.auth.getUser();
-  if (userError || !userData.user) return "signed-out";
+function assertGuestState(cue: SavedCueSheet) {
+  const local = guestPlans(true).find(row => row.id === cue.id);
+  if (!local || local.archivedAt !== cue.archivedAt || local.updatedAt !== cue.updatedAt) {
+    throw Error("다른 창에서 행사가 변경됐어요. 목록을 새로고침해 주세요.");
+  }
+}
 
-  const current = await supabase
-    .from("event_plans")
-    .select("revision")
-    .eq("id", cue.id)
-    .is("archived_at", null)
-    .maybeSingle();
-  if (current.error) return "failed";
-  if (!current.data) return "deleted";
+export async function archivePlan(cue: SavedCueSheet) {
+  const archived = { ...cue, archivedAt: new Date().toISOString() };
+  if (cue.ownerId || cue.cloudRevision !== undefined) {
+    const {data,error} = await createSupabaseBrowserClient().rpc("archive_event_plan", {
+      p_event_plan_id: cue.id, p_expected_revision: cue.cloudRevision, p_request_id: crypto.randomUUID(),
+    });
+    if (error || data?.id !== cue.id || !data.archived_at || !Number.isInteger(data.revision)) {
+      throw Error("보관하지 못했어요. 연결 상태를 확인하고 목록을 새로고침해 주세요.");
+    }
+    archived.archivedAt = data.archived_at;
+    archived.cloudRevision = data.revision;
+  } else assertGuestState(cue);
+  cacheCueSheet(archived);
+  return archived;
+}
 
-  const { error } = await supabase.rpc("archive_event_plan", {
-    p_event_plan_id: cue.id,
-    p_expected_revision: cue.cloudRevision ?? current.data.revision,
-    p_request_id: window.crypto.randomUUID(),
-  });
-  return error ? "failed" : "deleted";
+export async function deleteArchivedPlan(cue: SavedCueSheet) {
+  if (!cue.archivedAt) throw Error("보관한 행사만 삭제할 수 있어요.");
+  if (cue.ownerId || cue.cloudRevision !== undefined) {
+    const {data,error} = await createSupabaseBrowserClient().rpc("delete_archived_event_plan", {
+      p_event_plan_id: cue.id, p_expected_revision: cue.cloudRevision,
+    });
+    if (error?.message === "protected_run_history") throw Error("보존 대상 실행 기록이 연결된 행사는 삭제할 수 없어요.");
+    if (error?.code === "PGRST202") throw Error("행사 삭제 기능을 사용하려면 서버 DB 업데이트가 필요해요.");
+    if (error || data !== cue.id) throw Error("삭제를 확인하지 못했어요. 연결과 보관 상태를 다시 확인해 주세요.");
+  } else assertGuestState(cue);
+  clearDeviceJournal(cue);
+  clearPlaySession(cue.id);
+  deleteCueSheet(cue.id);
 }
 
 export function mergeCueSheets(cloud: SavedCueSheet[], local: SavedCueSheet[]) {
@@ -306,7 +329,8 @@ export async function persistPlan(cue: SavedCueSheet, configured: boolean) {
 
 export async function restorePlan(cue: SavedCueSheet) {
   const restored = { ...cue, archivedAt: undefined };
-  if (cue.ownerId) {
+  if (!cue.ownerId && cue.cloudRevision === undefined) assertGuestState(cue);
+  else {
     const { data, error } = await createSupabaseBrowserClient().rpc("restore_event_plan", {
       p_event_plan_id: cue.id,
       p_expected_revision: cue.cloudRevision,

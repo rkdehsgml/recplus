@@ -1,5 +1,7 @@
 "use client";
 
+import QuestionPicker from "@/app/ui/question-picker";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { GameCover, useLibraryQuery, Icon } from "../../game-ui";
@@ -30,12 +32,15 @@ function ItemAnswer({ item }: { item: GameItem }) {
 }
 
 export default function ItemPackContent({ id }: { id: string }) {
+  const router = useRouter();
+  const [picking,setPicking] = useState(false);
+  const [error,setError] = useState("");
   const libraryQuery = useLibraryQuery();
-  const { games: catalog } = useGameCatalog();
-  const { games: customGames } = useCustomGames();
+  const { games: catalog, loaded: catalogReady } = useGameCatalog();
+  const { games: customGames, loaded: customReady } = useCustomGames();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(30);
-  const { packs } = useItemPacks();
+  const { packs, loaded } = useItemPacks();
 
   const game = useMemo(
     () => customGames.find((item) => item.id === id) ?? catalog.find((item) => item.id === id) ?? null,
@@ -63,6 +68,26 @@ export default function ItemPackContent({ id }: { id: string }) {
           <p>현장에서는 순서가 섞여요. 정답은 눌러서 확인하세요.</p>
         </div>
       </section>
+      {items.length > 0 && <div className={styles.pick}>
+        <div><strong>행사에 쓸 문항 고르기</strong><p>직접 고르거나 원하는 개수만큼 랜덤으로 뽑아보세요.</p></div>
+        <button disabled={!loaded || !catalogReady || !customReady} onClick={() => setPicking(true)}>문항 선택</button>
+        {error && <p role="alert">{error}</p>}
+      </div>}
+      {picking && <QuestionPicker name={game.name} items={items} close={() => setPicking(false)} apply={ids => {
+        const params = new URLSearchParams({game: game.id});
+        if (ids) {
+          try {
+            const token = crypto.randomUUID();
+            sessionStorage.setItem("recplus.pick." + token,JSON.stringify({game:game.id,ids}));
+            params.set("pick",token);
+          } catch {
+            setError("선택을 전달할 수 없어요. 행사 플랜에서 다시 선택해주세요.");
+            setPicking(false);
+            return;
+          }
+        }
+        router.push("/create?" + params);
+      }} />}
       <section className={styles.list} aria-label="등록된 문항 목록">
         <div className={styles.toolbar}>
           <label><Icon name="search" /><input type="search" value={query} aria-label="문항 검색" placeholder="문제, 정답, 힌트 검색"

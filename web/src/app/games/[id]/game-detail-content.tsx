@@ -78,7 +78,7 @@ export default function GameDetailContent({ id }: { id: string }) {
           <GameDates game={game} />
           <div className={styles.heroActions}>
             <Link className={styles.primary} href={planPath}>이 게임으로 행사 준비</Link>
-            {items.length > 0 && <Link href={`/games/${game.id}/items${libraryQuery}`}>문항 {items.length}개 보기 ›</Link>}
+            {items.length > 0 && <Link href={`/games/${game.id}/items${libraryQuery}`}>문항 {items.length}개 보기 · 선택 ›</Link>}
             <GameActions game={game} />
           </div>
         </div>
@@ -119,7 +119,7 @@ export default function GameDetailContent({ id }: { id: string }) {
                 {item.kind === "quiz" && item.answer && <details><summary>정답</summary>{item.answer}</details>}
                 {item.kind === "host-only" && <small>진행자용</small>}
               </div>)}
-              <Link className={styles.packLink} href={`/games/${game.id}/items${libraryQuery}`}>전체 문항 보기 ›</Link>
+              <Link className={styles.packLink} href={`/games/${game.id}/items${libraryQuery}`}>문항 보기 · 선택 ›</Link>
             </> : <p>아직 등록된 문항이 없어요.</p>}
           </section>
           {(trends.length > 0 || shows.length > 0) && <section className={styles.panel}>

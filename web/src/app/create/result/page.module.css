@@ -59,3 +59,7 @@
 .settings input,.settings select { width:100%; min-width:0; height:46px; padding:8px 12px; background:#f6f7f9; border:1px solid var(--line); border-radius:12px; font-size:16px; font-weight:490; }
 .settings p { color:#ae4023; }
 @media(max-width:540px){.settings > div {grid-template-columns:minmax(0,1fr);} }
+
+.questionControl {display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:14px;font-size:14px;color:#435979}
+.questionControl button {border-radius:12px;padding:10px 16px;background:#e5f1ff;color:#005cb8;font-weight:650}
+.questionControl small {color:#a44c00}
