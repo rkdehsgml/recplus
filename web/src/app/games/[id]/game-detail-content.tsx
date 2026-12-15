@@ -2,21 +2,21 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { itemTargetFor } from "@/data/item-targets";
+import { editorialFor } from "@/lib/editorial";
+import { GameActions, GameByline, GameCover, useLibraryQuery, GameDates } from "../game-ui";
 import { saveCustomGameToCloud, submitCustomGame } from "@/lib/custom-game-store";
 import { updateCustomGame } from "@/lib/custom-games";
 import { gameContextLabel, gamePeopleLabel, gameTeamLabel } from "@/lib/game-discovery";
 import { gameItemsFor } from "@/lib/game-catalog";
 import { addedItemsFor } from "@/lib/item-packs";
-import { archetypeLabels, difficultyLabels, gameOriginFor, gameOriginLabels, gameSeriesLabels, placeLabels } from "@/lib/game-types";
+import { archetypeLabels, difficultyLabels, phaseLabels, placeLabels } from "@/lib/game-types";
 import { useGameCatalog } from "@/lib/use-game-catalog";
 import { useCustomGames } from "@/lib/use-custom-games";
 import { useItemPacks } from "@/lib/use-item-packs";
 import styles from "./page.module.css";
 
-const icons = { QUIZ: "🧠", TALK: "💬", SURVIVAL: "⚡", PERFORM: "🎭", PICK: "🎰", BOMB: "💣" } as const;
-
 export default function GameDetailContent({ id }: { id: string }) {
+  const libraryQuery = useLibraryQuery();
   const { games: catalog } = useGameCatalog();
   const { games: customGames, setGames: setCustomGames } = useCustomGames();
   const { packs } = useItemPacks();
@@ -32,14 +32,15 @@ export default function GameDetailContent({ id }: { id: string }) {
   }, [catalog, game]);
 
   if (!game) {
-    return <main className={styles.empty}><span>✦</span><h1>게임을 찾지 못했어요.</h1><p>게임 라이브러리에서 다시 찾아주세요.</p><Link href="/games">게임 라이브러리 보기</Link></main>;
+    return <main className={styles.empty}><span>✦</span><h1>게임을 찾지 못했어요.</h1><p>게임 라이브러리에서 다시 찾아주세요.</p><Link href={`/games${libraryQuery}`}>게임 라이브러리 보기</Link></main>;
   }
 
   const addedItems = addedItemsFor(game, packs);
   const items = [...gameItemsFor(game), ...addedItems];
-  const itemTarget = itemTargetFor(game);
+  const { tips, fit, trends, shows } = editorialFor(game);
+  const planPath = `/create?game=${encodeURIComponent(game.id)}`;
   const profile = game.profile;
-  const appearances = game.appearances ?? [];
+
 
   async function requestReview() {
     if (!game || game.source !== "custom") return;
@@ -67,16 +68,20 @@ export default function GameDetailContent({ id }: { id: string }) {
 
   return (
     <main className={styles.page}>
-      <Link className={styles.breadcrumb} href="/games">← 게임 라이브러리</Link>
+      <Link className={styles.breadcrumb} href={`/games${libraryQuery}`}>‹ 게임 라이브러리</Link>
       <section className={styles.hero}>
-        <div className={styles.heroIcon}>{icons[game.archetype]}</div>
+        <div className={styles.heroArt}><GameCover game={game} sizes="(max-width:760px) 95vw, 480px" /></div>
         <div className={styles.heroCopy}>
-          <div className={styles.badges}>{game.series?.map((series) => <span key={series}>{gameSeriesLabels[series]}</span>)}<span>{gameOriginLabels[gameOriginFor(game)]}</span><span>{archetypeLabels[game.archetype]}</span>{game.source === "custom" && <span>내 게임</span>}</div>
+          <GameByline game={game} />
           <h1>{game.name}</h1>
-          <p>{game.description}</p>
-          {profile && <div className={styles.contexts}>{profile.contexts.map((context) => <span key={context}>{gameContextLabel(context)}</span>)}</div>}
+          <p>{game.description}{fit && " " + fit}</p>
+          <GameDates game={game} />
+          <div className={styles.heroActions}>
+            <Link className={styles.primary} href={planPath}>이 게임으로 행사 준비</Link>
+            {items.length > 0 && <Link href={`/games/${game.id}/items${libraryQuery}`}>문항 {items.length}개 보기 ›</Link>}
+            <GameActions game={game} />
+          </div>
         </div>
-        <div className={styles.heroActions}><Link className={styles.primary} href="/create">이 게임으로 행사 준비 <span>→</span></Link><span>게임을 고른 뒤 행사 순서를 구성할 수 있어요.</span></div>
       </section>
 
       {game.source === "custom" && <section className={styles.submission}>
@@ -99,39 +104,54 @@ export default function GameDetailContent({ id }: { id: string }) {
       </section>
 
       <div className={styles.contentGrid}>
-        <section className={styles.mainContent}>
-          <article className={styles.sectionCard}>
-            <div className={styles.sectionTitle}><p>HOW TO PLAY</p><h2>현장에서는 이렇게 진행하세요</h2></div>
-            <blockquote>“{game.hostScript}”</blockquote>
-            <ol>{game.ruleSteps.map((step, index) => <li key={`${step}-${index}`}><span>{index + 1}</span><p>{step}</p></li>)}</ol>
-          </article>
-
-          {appearances.length > 0 && <article className={styles.sectionCard}>
-            <div className={styles.sectionTitle}><p>ON SCREEN</p><h2>방송 등장 기록</h2><span>공식 페이지 또는 공식 영상으로 확인한 포맷이에요.</span></div>
-            <ul className={styles.appearanceList}>{appearances.map((appearance) => <li key={appearance.id}>
-              <div><b>{gameSeriesLabels[appearance.series]} {appearance.season}</b><span>{appearance.episode ? `${appearance.episode}회` : "시즌 기록"}</span></div>
-              <p>{appearance.variantName}</p>
-              {appearance.evidenceUrl ? <a href={appearance.evidenceUrl} target="_blank" rel="noreferrer">출처 보기 ↗</a> : <small>확인 중</small>}
-            </li>)}</ul>
-          </article>}
-
-          <article className={styles.sectionCard}>
-            <div className={styles.sectionTitle}><p>CONTENT PACK</p><h2>문제·제시어</h2><span>지금 {items.length}개 · 목표 {itemTarget}개{addedItems.length > 0 ? ` · 직접 추가한 ${addedItems.length}개 포함` : ""}</span></div>
-            {items.length > 0
-              ? <div className={styles.itemList}>{items.slice(0, 3).map((item, index) => <div key={item.id}><span>{index + 1}</span><p>{item.prompt}</p>{item.kind === "quiz" && <small>정답은 진행자 화면에서 확인</small>}{item.kind === "host-only" && <small>진행자 전용 제시어</small>}</div>)}</div>
-              : <p className={styles.packEmpty}>아직 등록된 문항이 없어요. 진행 중에 꺼내 쓸 문항을 채워두세요.</p>}
-            <Link className={styles.packLink} href={`/games/${game.id}/items`}>문항 세트 보기 <span>→</span></Link>
-          </article>
-        </section>
-
+        <div className={styles.mainContent}>
+          <section className={styles.panel}>
+            <h2>진행 방법</h2>
+            <ol>{game.ruleSteps.map((step, index) => <li key={index}><span>{index + 1}</span>{step}</li>)}</ol>
+            {game.hostScript && <blockquote><b>진행자 첫 멘트</b>“{game.hostScript}”</blockquote>}
+          </section>
+          <section className={styles.panel}>
+            <h2>문제와 제시어 <small>{items.length}개</small></h2>
+            {addedItems.length > 0 && <p>내가 추가한 문항 {addedItems.length}개 포함</p>}
+            {items.length ? <>
+              {items.slice(0, 3).map(item => <div className={styles.sample} key={item.id}>
+                <span>{item.prompt}</span>
+                {item.kind === "quiz" && item.answer && <details><summary>정답</summary>{item.answer}</details>}
+                {item.kind === "host-only" && <small>진행자용</small>}
+              </div>)}
+              <Link className={styles.packLink} href={`/games/${game.id}/items${libraryQuery}`}>전체 문항 보기 ›</Link>
+            </> : <p>아직 등록된 문항이 없어요.</p>}
+          </section>
+          {(trends.length > 0 || shows.length > 0) && <section className={styles.panel}>
+            <h2>{trends.length && shows.length ? "유행과 방송 기록" : shows.length ? "방송 기록" : "유행 시기"}</h2>
+            {trends.map((t,i)=><div className={styles.record} key={i}><strong>{t.period}</strong>{t.note && <p>{t.note}</p>}</div>)}
+            {shows.map((show,i)=><div key={i} className={styles.record}>
+              <strong>{show.year && show.year+"년 방송 · "}{show.program}{show.season && " 시즌 "+show.season}{show.episode && " "+show.episode+"회"}</strong>
+              {show.note && <p>{show.note}</p>}
+            </div>)}
+          </section>}
+        </div>
         <aside className={styles.sideContent}>
-          <article className={styles.sideCard}><span>가능한 장소</span><div>{profile?.places.map((place) => <b key={place}>{placeLabels[place]}</b>) ?? <b>정보 준비 중</b>}</div></article>
-          <article className={styles.sideCard}><span>준비물</span><div>{profile?.preparations.map((item) => <b key={item}>{item}</b>) ?? <b>정보 준비 중</b>}</div></article>
-          <article className={styles.tip}><span>진행 전 체크</span><p>시작 전 팀 수와 게임 시간을 정하고, 진행 멘트를 한 번만 읽어보세요.</p></article>
+          <section className={styles.panel}>
+            <h2>시작 전 체크</h2>
+            <dl>
+              <div><dt>진행 순서</dt><dd>{phaseLabels[game.phase]} · {archetypeLabels[game.archetype]}</dd></div>
+              <div><dt>준비물</dt><dd>{profile?.preparations.join(", ") || "정보 없음"}</dd></div>
+              <div><dt>추천 장소</dt><dd>{(profile?.places ?? game.places).map(place => placeLabels[place]).join(", ")}</dd></div>
+              {!!profile?.contexts.length && <div><dt>추천 모임</dt><dd>{profile.contexts.map(gameContextLabel).join(", ")}</dd></div>}
+            </dl>
+          </section>
+          {tips.length > 0 && <section className={styles.tip}><h2>진행 팁</h2>{tips.map((tip,i)=><p key={i}>{tip}</p>)}</section>}
         </aside>
       </div>
 
-      {relatedGames.length > 0 && <section className={styles.related}><div><p>MORE FOR THIS OCCASION</p><h2>이런 게임도 함께 보세요</h2></div><div>{relatedGames.map((item) => <Link href={`/games/${item.id}`} key={item.id}><span>{icons[item.archetype]}</span><strong>{item.name}</strong><small>{gamePeopleLabel(item)} · {item.duration}분</small><b>→</b></Link>)}</div></section>}
+      {relatedGames.length > 0 && <section className={styles.related}>
+        <h2>함께 하기 좋은 게임</h2>
+        <div>{relatedGames.map(item => <Link href={`/games/${item.id}${libraryQuery}`} key={item.id}>
+          <div><GameCover game={item} sizes="100px" /></div>
+          <span><strong>{item.name}</strong><small>{gamePeopleLabel(item)} · {item.duration}분</small></span><b>›</b>
+        </Link>)}</div>
+      </section>}
     </main>
   );
 }

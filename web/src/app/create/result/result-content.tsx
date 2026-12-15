@@ -32,8 +32,9 @@ function teamsFromParam(value: string | null): EventTeam[] | undefined {
 
 export default function ResultContent() {
   const params = useSearchParams();
-  const { games: catalog } = useGameCatalog();
-  const { games: customGames } = useCustomGames();
+  const { games: catalog, loaded: catalogReady } = useGameCatalog();
+  const { games: customGames, loaded: customReady } = useCustomGames();
+  const selectedId = params.get("game") || undefined;
   const place = validPlace(params.get("place"));
   const peopleParam = params.get("people");
   const peopleValue = Number(peopleParam);
@@ -44,12 +45,19 @@ export default function ResultContent() {
 
   const input = useMemo<RecommendationInput>(() => ({ place, people, mode, targetMinutes, ...(teams ? { teams } : {}) }), [mode, people, place, targetMinutes, teams]);
   const games = useMemo(() => [...new Map([...catalog, ...customGames].map((game) => [game.id, game])).values()], [catalog, customGames]);
-  const cue = useMemo(() => recommendGames(games, input), [games, input]);
-  const cueKey = cue.map((game) => `${game.id}:${game.allocatedDuration}`).join("|");
+  const cue = useMemo(() => recommendGames(games, input, selectedId), [games, input, selectedId]);
+  const selected = games.find(game => game.id === selectedId);
+  if (!catalogReady || !customReady) {
+    return <main className={styles.page}><section className={styles.intro}><h1>행사 플랜</h1><p role="status">모임 조건에 맞는 게임을 고르고 있어요…</p></section></main>;
+  }
+  const cueKey = params.toString();
 
   return (
     <main className={styles.page}>
-      <div className={styles.contextAction}><Link href="/create">← 조건 수정</Link></div>
+      <div className={styles.contextAction}><Link href={selectedId ? `/create?game=${encodeURIComponent(selectedId)}` : "/create"}>‹ 조건 수정</Link></div>
+      {selected && !cue.some(game => game.id === selectedId) && <p role="status" className={styles.excluded}>
+        {selected.name}은 선택한 장소, 인원 또는 진행 방식과 맞지 않아 제외했어요. 조건을 수정하면 다시 추천받을 수 있어요.
+      </p>}
       <EditableCue key={cueKey} initialCue={cue} input={input} games={games} />
     </main>
   );

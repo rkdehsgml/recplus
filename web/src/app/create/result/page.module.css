@@ -26,3 +26,36 @@
 .swapButton { min-height: 36px; padding: 8px 12px; border-radius: 10px; color: var(--blue); background: var(--blue-soft); font-size: 12px; }
 .swapButton:hover { color: white; background: var(--blue); }
 @media (max-width: 700px) { .gameControls { flex-wrap: wrap; } .swapButton { margin-left: auto; } .removeButton { margin-left: 0; } }
+
+.page { width:min(var(--site-width),900px); }
+.contextAction { justify-content:flex-start; padding-top:28px; }
+.contextAction a { font-size:15px; font-weight:600; }
+.intro { padding:20px 0 28px; }
+.intro h1 { font-size:var(--title-size); font-weight:750; letter-spacing:var(--heading-track); }
+.game,.savePanel,.gameModal,.flow { border:none; border-radius:var(--panel-radius); box-shadow:var(--panel-shadow); }
+.game { padding:24px; gap:20px; }
+.gameBody h2 { font-size:22px; font-weight:720; letter-spacing:-.04em; }
+.gameBody p,.script { font-size:14px; line-height:1.6; }
+.gameTitle { flex-wrap:wrap; }
+.gameTitle > span,.gameTitle > em { font-size:12px; }
+.sequenceRail .number { border-radius:14px; }
+.move { display:flex; flex-direction:column; gap:2px; }
+.move button { width:40px; height:40px; border:none; border-radius:50%; color:var(--foreground); background:var(--fill); font-size:18px; }
+.move button:disabled { opacity:.35; }
+.move button:not(:disabled):hover { color:var(--blue); background:var(--blue-soft); }
+.excluded { margin-top:20px; padding:16px; border-radius:16px; background:#fff0dc; color:#79410a; }
+.page .savePanel > button,.page .addBar button,.gameControls .swapButton,.gameControls .removeButton { border-radius:99px; min-height:42px; }
+@media(pointer:coarse),(max-width:700px) {
+  .sequenceRail .dragHandle,.reorderHint { display:none; }
+  .game { padding:18px 14px; gap:12px; }
+  .reorderGuide span { font-size:13px; }
+  .gameControls .timeControls button { min-width:36px; min-height:36px; }
+}
+
+.settings { padding:19px 22px; margin:0 0 22px; background:white; box-shadow:var(--panel-shadow); border-radius:22px; }
+.settings summary { cursor:pointer; color:#0066c8; font-weight:660; }
+.settings > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; margin:18px 0 6px; }
+.settings label { display:grid; gap:6px; font-size:14px; font-weight:630; }
+.settings input,.settings select { width:100%; min-width:0; height:46px; padding:8px 12px; background:#f6f7f9; border:1px solid var(--line); border-radius:12px; font-size:16px; font-weight:490; }
+.settings p { color:#ae4023; }
+@media(max-width:540px){.settings > div {grid-template-columns:minmax(0,1fr);} }

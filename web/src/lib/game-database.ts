@@ -1,3 +1,4 @@
+import { readEditorial } from "./editorial";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   archetypes,
@@ -154,6 +155,7 @@ export function gameFromDatabaseRow(row: DatabaseGameRow): GameDefinition | null
     appearances,
     // 공개 카탈로그에서는 로컬 전용 게임과 구분해 읽기 전용 콘텐츠로 취급합니다.
     source: "official",
+    contributed: row.source === "user",
     ...(row.created_at ? { createdAt: row.created_at } : {}),
     ...(row.updated_at ? { updatedAt: row.updated_at } : {}),
     ...(row.moderation_status ? { moderationStatus: row.moderation_status } : {}),
@@ -183,17 +185,19 @@ export const databaseGameSelect = `
 export async function loadPublishedGames(): Promise<GameDefinition[]> {
   try {
     const supabase = createSupabaseBrowserClient();
-    const { data, error } = await supabase
-      .from("games")
-      .select(databaseGameSelect)
-      .eq("visibility", "public")
-      .eq("moderation_status", "published")
-      .order("published_at", { ascending: false });
-
+    const signal = AbortSignal.timeout(8000);
+    const [{data,error},{data:guides}] = await Promise.all([
+      supabase.from("games").select(databaseGameSelect)
+        .eq("visibility","public").eq("moderation_status","published")
+        .order("published_at",{ascending:false}).abortSignal(signal),
+      supabase.from("game_guides").select("game_id,body").abortSignal(signal),
+    ]);
     if (error || !data) return [];
+    const overrides = new Map(guides?.map(row => [row.game_id,readEditorial(row.body)]));
     return (data as unknown as DatabaseGameRow[])
       .map(gameFromDatabaseRow)
-      .filter((game): game is GameDefinition => Boolean(game));
+      .filter((game): game is GameDefinition => Boolean(game))
+      .map(game => ({...game, editorial: overrides.get(game.id)}));
   } catch {
     return [];
   }

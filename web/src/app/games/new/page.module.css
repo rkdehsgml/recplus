@@ -11,3 +11,27 @@
 .consentRow input { width: 18px !important; height: 18px !important; flex: 0 0 auto; margin-top: 2px; accent-color: var(--blue); }
 .reviewFields { display: grid; gap: 16px; margin-top: 18px; }
 .submit:disabled { cursor: wait; opacity: .65; }
+
+.page { width:min(760px,var(--site-width)); }
+.intro { padding:var(--page-space) 0 16px; }
+.intro h1 { font-size:var(--title-size); line-height:1.15; font-weight:750; letter-spacing:var(--heading-track); }
+.intro > span { font-size:16px; line-height:1.6; margin-top:12px; }
+.form { gap:20px; }
+.section { background:white; border:none; border-radius:var(--panel-radius); padding:clamp(20px,4vw,32px); box-shadow:var(--panel-shadow); }
+.section h2 { font-weight:710; font-size:22px; line-height:1.35; letter-spacing:-.04em; }
+.section label { font-size:14px; }
+.sectionHead p { font-size:14px; line-height:1.6; }
+.section input:not([type=checkbox]),.section textarea { background:#f7f8fa; border-radius:14px; min-height:46px; border-color:#e2e6ec; }
+.section input:focus,.section textarea:focus { border-color:var(--blue); }
+.chips button,.sectionHead button,.submit { border-radius:99px; box-shadow:none; }
+.submit { min-height:48px; padding:13px 23px; font-size:16px; }
+@media(max-width:620px) {
+  .intro > span { font-size:15px; }
+  .section h2 { font-size:20px; }
+  .sectionHead { flex-wrap:wrap; gap:10px; }
+  .sectionHead button { min-height:40px; }
+  .section input:not([type=checkbox]),.section textarea { font-size:16px; }
+  .section,.form,.section label { min-width:0; }
+  .section input,.section textarea { max-width:100%; }
+  .form { gap:16px; }
+}

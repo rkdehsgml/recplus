@@ -14,3 +14,4 @@
 .reviewActions button:last-child { color: white; background: var(--blue); }
 .reviewActions button:disabled { cursor: not-allowed; opacity: .5; }
 @media (max-width: 620px) { .reviewPanel dl { grid-template-columns: 1fr; }.reviewActions { align-items: stretch; flex-direction: column; }.reviewActions button { width: 100%; } }
+.contentLink { color:var(--blue); font-weight:660; }

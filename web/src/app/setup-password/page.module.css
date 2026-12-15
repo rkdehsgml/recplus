@@ -19,3 +19,6 @@
   .page { padding: 32px 16px 58px; }
   .card { padding: 29px 20px; border-radius: 22px; }
 }
+.card { border:none; border-radius:var(--panel-radius); box-shadow:var(--panel-shadow); }
+.card h1 { font-weight:740; line-height:1.2; letter-spacing:var(--heading-track); }
+.form button { border-radius:99px; box-shadow:none; }

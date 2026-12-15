@@ -30,6 +30,7 @@ export default function BrandSelect<T extends SelectValue>({
 }: BrandSelectProps<T>) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const listId = useId();
   const selected = options.find((option) => option.value === value) ?? options[0];
 
@@ -38,25 +39,41 @@ export default function BrandSelect<T extends SelectValue>({
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false);
     }
 
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
-    }
-
     window.addEventListener("pointerdown", closeWhenOutside);
-    window.addEventListener("keydown", closeOnEscape);
     return () => {
       window.removeEventListener("pointerdown", closeWhenOutside);
-      window.removeEventListener("keydown", closeOnEscape);
     };
   }, []);
 
+  useEffect(() => {
+    if (open) rootRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+  }, [open]);
+
   return (
-    <div className={`${styles.root} ${styles[variant]}`} ref={rootRef}>
-      <button aria-controls={listId} aria-expanded={open} aria-haspopup="listbox" aria-label={ariaLabel} className={styles.trigger} disabled={disabled} onClick={() => setOpen((current) => !current)} type="button">
+    <div className={`${styles.root} ${styles[variant]}`} ref={rootRef}
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
+      onKeyDown={event => {
+        if (open && event.key === "Escape") {
+          event.preventDefault();
+          setOpen(false);
+          triggerRef.current?.focus();
+          return;
+        }
+        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        if (!open) { setOpen(true); return; }
+        const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]'));
+        if (!items.length) return;
+        const index = items.indexOf(document.activeElement as HTMLButtonElement);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
+          : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+        items[next].focus();
+      }}>
+      <button ref={triggerRef} aria-controls={open ? listId : undefined} aria-expanded={open} aria-haspopup="listbox" aria-label={ariaLabel && `${ariaLabel}: ${selected?.label ?? ""}`} className={styles.trigger} disabled={disabled} onClick={() => setOpen((current) => !current)} type="button">
         <span>{selected?.label}</span><i aria-hidden="true" className={styles.chevron} />
       </button>
       {open && <div className={styles.menu} id={listId} role="listbox" aria-label={ariaLabel}>
-        {options.map((option) => <button aria-selected={option.value === value} className={option.value === value ? styles.selected : ""} key={String(option.value)} onClick={() => { onValueChange(option.value); setOpen(false); }} role="option" type="button">{option.label}{option.value === value && <i aria-hidden="true">✓</i>}</button>)}
+        {options.map((option) => <button aria-selected={option.value === value} className={option.value === value ? styles.selected : ""} key={String(option.value)} onClick={() => { onValueChange(option.value); setOpen(false); triggerRef.current?.focus(); }} role="option" tabIndex={-1} type="button">{option.label}{option.value === value && <i aria-hidden="true">✓</i>}</button>)}
       </div>}
     </div>
   );

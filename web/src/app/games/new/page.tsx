@@ -111,7 +111,7 @@ export default function NewGamePage() {
   return (
     <main className={styles.page}>
       <form className={styles.form} onSubmit={submit}>
-        <div className={styles.intro}><p>MY GAME</p><h1>우리 모임만의<br />게임을 만들어요.</h1><span>먼저 이 기기에 안전하게 저장하고, 로그인한 경우 계정에도 동기화해 어디서든 다시 열 수 있어요.</span></div>
+        <div className={styles.intro}><h1>내 게임 만들기</h1><span>규칙과 문항을 적어두세요. 이 기기에 저장하고 로그인하면 계정에도 동기화해요.</span></div>
 
         <section className={styles.section}>
           <h2>기본 정보</h2>

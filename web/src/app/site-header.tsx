@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./site-header.module.css";
+import SiteDotWave from "./site-dot-wave";
 
 const navItems = [
-  { href: "/", label: "홈" },
-  { href: "/games", label: "게임 라이브러리" },
-  { href: "/create", label: "행사 준비" },
+  { href: "/games", label: "게임 찾기" },
   { href: "/cuesheets", label: "내 행사" },
 ];
 
@@ -21,6 +20,8 @@ function isCurrent(pathname: string, href: string) {
 export default function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
+  const header = useRef<HTMLElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
@@ -87,6 +88,28 @@ export default function SiteHeader() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!menuOpen && !accountMenuOpen) return;
+    function close() { setMenuOpen(false); setAccountMenuOpen(false); }
+    function outside(event: PointerEvent | FocusEvent) {
+      if (!header.current?.contains(event.target as Node)) close();
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (menuOpen) toggle.current?.focus();
+      else header.current?.querySelector<HTMLButtonElement>('[aria-label="계정 메뉴"]')?.focus();
+      close();
+    }
+    document.addEventListener("keydown", escape);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("keydown", escape);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [menuOpen, accountMenuOpen]);
+
   async function signOut() {
     setSigningOut(true);
     const supabase = createSupabaseBrowserClient();
@@ -110,20 +133,27 @@ export default function SiteHeader() {
   if (pathname.startsWith("/play/")) return null;
 
   return (
-    <header className={`${styles.header} ${scrolled ? styles.scrolled : ""} ${hidden ? styles.hidden : ""}`}>
+    <>
+    <SiteDotWave library={pathname === "/games"} />
+    <header ref={header} className={`${styles.header} ${scrolled ? styles.scrolled : ""} ${hidden ? styles.hidden : ""}`}>
       <div className={styles.inner}>
         <Link className={styles.brand} href="/" onClick={() => { setMenuOpen(false); setAccountMenuOpen(false); }} aria-label="레크플러스 홈">
           <span className={styles.brandMark}>R</span>
           <span>레크플러스</span>
         </Link>
 
+        <div className={styles.mobileLinks}>
+          <Link href="/games" aria-current={isCurrent(pathname, "/games") ? "page" : undefined} onClick={() => setMenuOpen(false)}>게임 찾기</Link>
+          <Link href="/cuesheets" aria-current={isCurrent(pathname, "/cuesheets") ? "page" : undefined} onClick={() => setMenuOpen(false)}>내 행사</Link>
+        </div>
         <button
+          ref={toggle}
           className={styles.menuButton}
           type="button"
           aria-label={menuOpen ? "메뉴 닫기" : "메뉴 열기"}
           aria-expanded={menuOpen}
           aria-controls="main-navigation"
-          onClick={() => setMenuOpen((current) => !current)}
+          onClick={() => { setMenuOpen(current => !current); setAccountMenuOpen(false); }}
         >
           <i /><i />
         </button>
@@ -132,6 +162,7 @@ export default function SiteHeader() {
           {navItems.map((item) => (
             <Link
               className={isCurrent(pathname, item.href) ? styles.current : ""}
+              aria-current={isCurrent(pathname, item.href) ? "page" : undefined}
               href={item.href}
               key={item.href}
               onClick={() => { setMenuOpen(false); setAccountMenuOpen(false); }}
@@ -139,7 +170,7 @@ export default function SiteHeader() {
               {item.label}
             </Link>
           ))}
-          <Link className={styles.createButton} href="/games/new" onClick={() => { setMenuOpen(false); setAccountMenuOpen(false); }}>＋ 내 게임</Link>
+          <Link className={styles.createButton} href="/create" onClick={() => { setMenuOpen(false); setAccountMenuOpen(false); }}>＋ 행사 만들기</Link>
           {!isSupabaseConfigured() ? <span>기기 저장 모드</span> : authReady ? (
             email ? (
               <div className={styles.accountMenu}>
@@ -157,7 +188,11 @@ export default function SiteHeader() {
                 {accountMenuOpen && (
                   <div className={styles.accountPanel} role="menu">
                     <p title={email}>{email}</p>
-                    {isAdmin && <Link href="/admin" role="menuitem" onClick={() => { setMenuOpen(false); setAccountMenuOpen(false); }}>콘텐츠 관리</Link>}
+                    {isAdmin && <>
+                      <Link href="/admin" role="menuitem" onClick={() => { setMenuOpen(false); setAccountMenuOpen(false); }}>관리자 대시보드</Link>
+                      <Link href="/admin/content" prefetch={false} role="menuitem" onClick={() => { setMenuOpen(false); setAccountMenuOpen(false); }}>콘텐츠 관리</Link>
+                    </>}
+                    <Link href="/games/new" role="menuitem" onClick={() => { setMenuOpen(false); setAccountMenuOpen(false); }}>내 게임 만들기</Link>
                     <Link href="/account" role="menuitem" onClick={() => { setMenuOpen(false); setAccountMenuOpen(false); }}>계정 설정</Link>
                     <button type="button" role="menuitem" onClick={signOut} disabled={signingOut}>{signingOut ? "로그아웃 중…" : "로그아웃"}</button>
                   </div>
@@ -170,5 +205,6 @@ export default function SiteHeader() {
         </nav>
       </div>
     </header>
+    </>
   );
 }

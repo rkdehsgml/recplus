@@ -153,7 +153,7 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
       setPreparations((game.preparations ?? []).join(", "));
       setHostScript(game.host_script);
       setSteps(game.rule_steps?.length ? game.rule_steps : ["", "", ""]);
-      setItems((game.game_items ?? []).slice().sort((left, right) => left.position - right.position).map((item) => ({
+      if (game.source === "user") setItems((game.game_items ?? []).slice().sort((left, right) => left.position - right.position).map((item) => ({
         key: item.id,
         kind: item.kind,
         prompt: item.prompt,
@@ -252,11 +252,20 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
       difficulty,
     };
 
-    const { error: saveError } = await supabase.rpc("save_admin_game", {
-      p_game: gamePayload,
-      p_items: preparedItems,
-      p_publish: publishNow,
-    });
+    // The creation RPC rebuilds the entire item set. Existing official games
+    // keep their item IDs and are managed independently in the CMS.
+    const { error: saveError } = editorMode === "edit" && gameSource === "official"
+      ? await supabase.from("games").update({
+          ...gamePayload,
+          visibility: publishNow ? "public" : "private",
+          moderation_status: publishNow ? "published" : "draft",
+          published_at: publishNow ? new Date().toISOString() : null,
+        }).eq("id", id).eq("source", "official").select("id").single()
+      : await supabase.rpc("save_admin_game", {
+          p_game: gamePayload,
+          p_items: preparedItems,
+          p_publish: publishNow,
+        });
     if (saveError) {
       setSaving(false);
       setError("게임과 문제팩을 저장하지 못했어요. 최신 DB 마이그레이션과 관리자 권한을 확인해주세요.");
@@ -300,7 +309,7 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
     <main className={styles.page}>
       <div className={styles.header}><Link href="/admin">← 관리 화면</Link><span>{creating ? "공식 게임 등록" : gameSource === "user" ? "사용자 게임 검수" : "공식 게임 편집"}</span></div>
       <form className={styles.form} onSubmit={submit}>
-        <section className={styles.intro}><p>{creating ? "NEW OFFICIAL GAME" : gameSource === "user" ? "COMMUNITY REVIEW" : "EDIT OFFICIAL GAME"}</p><h1>{creating ? <>게임 하나를<br />라이브러리에 추가하세요.</> : gameSource === "user" ? <>신청 내용을 확인하고<br />공개 여부를 결정하세요.</> : <>게임 내용을<br />최신 상태로 관리하세요.</>}</h1><span>게임 계보와 프로그램 컬렉션, 기본 정보, 문제팩을 함께 저장하면 라이브러리에 같은 기준으로 반영됩니다.</span></section>
+        <section className={styles.intro}><h1>{creating ? "공식 게임 등록" : gameSource === "user" ? "사용자 게임 검수" : "공식 게임 수정"}</h1><span>{creating ? "진행 방법과 첫 문항을 입력하세요. 등록 후에도 문항을 추가할 수 있어요." : gameSource === "user" ? "제출 내용과 공개 동의를 확인하세요." : "기본 정보와 규칙을 수정하세요. 문항은 콘텐츠 관리에서 따로 편집할 수 있어요."}</span></section>
 
         {gameSource === "user" && <section className={`${styles.section} ${editorStyles.reviewPanel}`}>
           <h2>제출 및 동의 기록</h2>
@@ -335,14 +344,20 @@ export default function GameEditor({ gameId, mode: editorMode }: GameEditorProps
           {steps.map((step, index) => <label className={`${styles.step} ${steps.length > 3 ? styles.stepExtended : ""}`} key={`${index}-${steps.length}`}><b>{index + 1}</b><input value={step} onChange={(event) => updateStep(index, event.target.value)} placeholder={`${index + 1}단계 진행 방법`} maxLength={1000} />{steps.length > 3 && <button type="button" className={editorStyles.removeStep} onClick={() => setSteps((current) => current.filter((_, stepIndex) => stepIndex !== index))}>삭제</button>}</label>)}
         </section>
 
-        <section className={styles.section}>
+        {!creating && gameSource === "official" && gameId ? (
+          <section className={styles.section}>
+            <h2>문제·제시어</h2>
+            <Link className={editorStyles.contentLink} href={`/admin/content?game=${encodeURIComponent(gameId)}`}>문항 관리 →</Link>
+            <Link className={editorStyles.contentLink} href={`/admin/guides?game=${encodeURIComponent(gameId)}`}>진행 팁 · 유행 시기 · 방송 기록 편집 →</Link>
+          </section>
+        ) : <section className={styles.section}>
           <div className={styles.sectionHead}><div><h2>문제·제시어</h2><p>문항을 고치거나 삭제하고, 위·아래 버튼으로 노출 순서를 바꿀 수 있어요.</p></div><button type="button" onClick={() => setItems((current) => [...current, emptyItem(`item-${crypto.randomUUID()}`)])}>＋ 문항 추가</button></div>
           <div className={styles.itemList}>{items.map((item, index) => <article className={styles.item} key={item.key}>
             <div className={styles.itemTop}><strong>{index + 1}번 문항</strong><span className={editorStyles.itemActions}><button type="button" onClick={() => moveItem(index, -1)} disabled={index === 0}>위로</button><button type="button" onClick={() => moveItem(index, 1)} disabled={index === items.length - 1}>아래로</button><button type="button" onClick={() => setItems((current) => current.filter((currentItem) => currentItem.key !== item.key))}>삭제</button></span></div>
             <div className={styles.columns}><label>유형<BrandSelect value={item.kind} onValueChange={(kind) => updateItem(item.key, { kind })} options={[{ value: "prompt", label: "질문 카드" }, { value: "quiz", label: "퀴즈" }, { value: "host-only", label: "진행자 전용 제시어" }] as const} /></label><label>내용<input value={item.prompt} onChange={(event) => updateItem(item.key, { prompt: event.target.value })} placeholder="예: 평생 치킨만 vs 평생 피자만" maxLength={3000} /></label></div>
             {item.kind === "quiz" && <div className={styles.columns}><label>정답<input value={item.answer} onChange={(event) => updateItem(item.key, { answer: event.target.value })} placeholder="예: 떡볶이" maxLength={3000} /></label><label>힌트 <small>선택</small><input value={item.hint} onChange={(event) => updateItem(item.key, { hint: event.target.value })} placeholder="예: 분식집 대표 메뉴" maxLength={3000} /></label></div>}
           </article>)}</div>
-        </section>
+        </section>}
 
         {gameSource === "official" && <label className={styles.publish}><input type="checkbox" checked={publishNow} onChange={(event) => setPublishNow(event.target.checked)} /><span><b>{creating ? "등록 직후 라이브러리에 공개" : "저장 후 라이브러리에 공개"}</b><small>끄면 라이브러리에서 숨긴 초안으로 저장합니다.</small></span></label>}
         {error && <p className={styles.error} role="alert">{error}</p>}

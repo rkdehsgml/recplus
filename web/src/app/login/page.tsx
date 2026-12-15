@@ -12,9 +12,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   return (
     <main className={styles.page}>
       <section className={styles.intro}>
-        <p className={styles.eyebrow}>RECPLUS ACCOUNT</p>
-        <h1>좋은 자리는<br /><em>바로 시작</em>할 수 있게.</h1>
-        <p className={styles.description}>게임을 고르고, 행사 플랜을 저장하고, 현장에서 바로 꺼내 쓰는 경험을 하나의 계정으로 이어가세요.</p>
+        <h1>어디서든<br /><em>내 행사 그대로.</em></h1>
+        <p className={styles.description}>로그인하면 준비한 행사와 내 게임을 다른 기기에서도 열 수 있어요.</p>
         <ul className={styles.benefits}>
           <li><span>✓</span> 저장한 행사 플랜을 모든 기기에서 이어보기</li>
           <li><span>✓</span> 로그인한 계정만 내 플랜에 접근</li>
@@ -23,11 +22,6 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <p className={styles.securityNote}><span>✦</span> 인증 링크와 비밀번호 로그인은 Supabase Auth로 안전하게 처리합니다.</p>
       </section>
       <section className={styles.authCard}>
-        <div className={styles.cardHeader}>
-          <p>WELCOME</p>
-          <h2>레크플러스를 시작해볼까요?</h2>
-          <span>가장 편한 방식으로 로그인하세요.</span>
-        </div>
         <LoginForm initialError={message} />
       </section>
     </main>

@@ -26,6 +26,6 @@ export const itemTargets: Record<string, number> = {
 export const MINIMUM_ITEM_COUNT = 8;
 export const RECOMMENDED_ITEM_COUNT = 30;
 
-export function itemTargetFor(game: GameDefinition) {
+export function itemTargetFor(game: Pick<GameDefinition, "id" | "source">) {
   return itemTargets[game.id] ?? (game.source === "custom" ? MINIMUM_ITEM_COUNT : RECOMMENDED_ITEM_COUNT);
 }

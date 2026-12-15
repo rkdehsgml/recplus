@@ -9,6 +9,9 @@ export type SavedCueSheetGame = RecommendedGame & {
 
 export type SavedCueSheet = RecommendationInput & {
   cloudRevision?: number;
+  scheduledFor?: string;
+  ownerId?: string;
+  archivedAt?: string;
   conditionCompletionState?: EventPlanConditionCompletionState;
   id: string;
   name: string;
@@ -29,8 +32,10 @@ type SavedCueSheetUpdate = Omit<SavedCueSheet, "games"> & {
 };
 
 function isUuid(value: unknown): value is string {
-  return typeof value === "string"
-    && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  return (
+    typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+  );
 }
 
 function withPlanItemIds(games: RecommendedGame[]): SavedCueSheetGame[] {
@@ -46,10 +51,12 @@ function withPlanItemIds(games: RecommendedGame[]): SavedCueSheetGame[] {
 function isSavedCueSheet(value: unknown): value is SavedCueSheet {
   if (!value || typeof value !== "object") return false;
   const cue = value as Partial<SavedCueSheet>;
-  return typeof cue.id === "string"
-    && typeof cue.name === "string"
-    && Array.isArray(cue.games)
-    && typeof cue.targetMinutes === "number";
+  return (
+    typeof cue.id === "string" &&
+    typeof cue.name === "string" &&
+    Array.isArray(cue.games) &&
+    typeof cue.targetMinutes === "number"
+  );
 }
 
 export function loadCueSheets(): SavedCueSheet[] {
@@ -58,9 +65,7 @@ export function loadCueSheets(): SavedCueSheet[] {
   try {
     const saved = JSON.parse(window.localStorage.getItem(CUESHEETS_KEY) ?? "[]") as unknown;
     if (!Array.isArray(saved)) return [];
-    const normalized = saved
-      .filter(isSavedCueSheet)
-      .map((cue) => ({ ...cue, games: withPlanItemIds(cue.games) }));
+    const normalized = saved.filter(isSavedCueSheet).map((cue) => ({ ...cue, games: withPlanItemIds(cue.games) }));
     window.localStorage.setItem(CUESHEETS_KEY, JSON.stringify(normalized));
     return normalized;
   } catch {
@@ -74,8 +79,9 @@ export function getCueSheet(id: string) {
 
 export function cacheCueSheets(cues: SavedCueSheet[]) {
   if (typeof window === "undefined") return;
-  const unique = [...new Map(cues.map((cue) => [cue.id, cue])).values()]
-    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  const unique = [...new Map(cues.map((cue) => [cue.id, cue])).values()].sort((left, right) =>
+    right.updatedAt.localeCompare(left.updatedAt),
+  );
   window.localStorage.setItem(CUESHEETS_KEY, JSON.stringify(unique));
 }
 
@@ -83,7 +89,7 @@ export function cacheCueSheet(cue: SavedCueSheet) {
   cacheCueSheets([cue, ...loadCueSheets().filter((item) => item.id !== cue.id)]);
 }
 
-export function saveCueSheet(input: SavedCueSheetInput) {
+export function prepareCueSheet(input: SavedCueSheetInput) {
   const now = new Date().toISOString();
   const cue: SavedCueSheet = {
     ...input,
@@ -92,15 +98,25 @@ export function saveCueSheet(input: SavedCueSheetInput) {
     updatedAt: now,
     games: withPlanItemIds(input.games),
   };
+  return cue;
+}
+
+export function saveCueSheet(input: SavedCueSheetInput) {
+  const cue = prepareCueSheet(input);
   const next = [cue, ...loadCueSheets()];
   window.localStorage.setItem(CUESHEETS_KEY, JSON.stringify(next));
   return cue;
 }
 
-export function updateCueSheet(cue: SavedCueSheetUpdate) {
+export function prepareUpdate(cue: SavedCueSheetUpdate) {
   const now = new Date().toISOString();
   const nextCue: SavedCueSheet = { ...cue, games: withPlanItemIds(cue.games), updatedAt: now };
-  cacheCueSheets([nextCue, ...loadCueSheets().filter((item) => item.id !== cue.id)]);
+  return nextCue;
+}
+
+export function updateCueSheet(cue: SavedCueSheetUpdate) {
+  const nextCue = prepareUpdate(cue);
+  cacheCueSheet(nextCue);
   return nextCue;
 }
 
@@ -108,4 +124,25 @@ export function deleteCueSheet(id: string) {
   const next = loadCueSheets().filter((cue) => cue.id !== id);
   window.localStorage.setItem(CUESHEETS_KEY, JSON.stringify(next));
   return next;
+}
+
+export function copyPlan(cue: SavedCueSheet) {
+  return prepareCueSheet({
+    name: (cue.name.slice(0, 96) + " 사본").trim(),
+    people: cue.people,
+    place: cue.place,
+    targetMinutes: cue.targetMinutes,
+    mode: cue.mode,
+    teams: cue.teams,
+    eventType: cue.eventType,
+    eventGroup: cue.eventGroup,
+    eventConstraints: cue.eventConstraints,
+    games: cue.games.map((game) => ({ ...game, planItemId: window.crypto.randomUUID() })),
+  });
+}
+
+export function guestPlans(includeArchived = false) {
+  return loadCueSheets().filter(
+    (cue) => (includeArchived || !cue.archivedAt) && cue.cloudRevision === undefined && !cue.ownerId,
+  );
 }

@@ -2,8 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { cacheCueSheets, deleteCueSheet, loadCueSheets, type SavedCueSheet } from "@/lib/cuesheets";
-import { deleteCueSheetFromCloud, loadCloudCueSheets, mergeCueSheets, syncLocalCueSheetsToCloud } from "@/lib/event-plan-store";
+import { cacheCueSheet, guestPlans, type SavedCueSheet } from "@/lib/cuesheets";
+import {
+  deleteCueSheetFromCloud,
+  restorePlan,
+  loadCloudCueSheets,
+  mergeCueSheets,
+  syncLocalCueSheetsToCloud,
+} from "@/lib/event-plan-store";
+import { GameCover } from "@/app/games/game-ui";
 import { placeLabels } from "@/lib/game-types";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -16,6 +23,8 @@ function totalMinutes(cue: SavedCueSheet) {
 
 export default function CueSheetsPage() {
   const [cueSheets, setCueSheets] = useState<SavedCueSheet[]>([]);
+  const [filter, setFilter] = useState("전체");
+  const [today, setToday] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -24,35 +33,43 @@ export default function CueSheetsPage() {
 
   useEffect(() => {
     let active = true;
+    let generation = 0;
+    const dateFrame = window.requestAnimationFrame(() =>
+      setToday(new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date())),
+    );
     if (!isSupabaseConfigured()) {
       const localFrame = window.requestAnimationFrame(() => {
-        setCueSheets(loadCueSheets());
+        setCueSheets(guestPlans(true));
         setLoaded(true);
       });
-      return () => window.cancelAnimationFrame(localFrame);
+      return () => {
+        window.cancelAnimationFrame(dateFrame);
+        window.cancelAnimationFrame(localFrame);
+      };
     }
     const supabase = createSupabaseBrowserClient();
 
     async function loadForSignedInUser() {
+      const request = ++generation;
       const { data, error } = await supabase.auth.getUser();
-      if (!active) return;
+      if (!active || request !== generation) return;
 
       if (error || !data.user) {
-        setCueSheets([]);
+        setCueSheets(guestPlans(true));
         setSignedOut(true);
         setLoaded(true);
         return;
       }
 
-      const initialCloud = await loadCloudCueSheets();
+      const initialCloud = await loadCloudCueSheets(true);
       const synced = await syncLocalCueSheetsToCloud(initialCloud);
-      const cloud = synced ? await loadCloudCueSheets() : initialCloud;
-      if (!active) return;
+      const cloud = synced ? await loadCloudCueSheets(true) : initialCloud;
+      if (!active || request !== generation) return;
 
-      const merged = mergeCueSheets(cloud, loadCueSheets());
-      cacheCueSheets(merged);
+      const merged = mergeCueSheets(cloud, guestPlans(true));
       setCueSheets(merged);
-      if (!synced) setDeleteError("일부 기기 저장 플랜을 계정에 동기화하지 못했어요. 연결을 확인한 뒤 다시 열어주세요.");
+      if (!synced)
+        setDeleteError("일부 기기 저장 플랜을 계정에 동기화하지 못했어요. 연결을 확인한 뒤 다시 열어주세요.");
       setSignedOut(false);
       setLoaded(true);
     }
@@ -60,9 +77,11 @@ export default function CueSheetsPage() {
     const frame = window.requestAnimationFrame(() => {
       void loadForSignedInUser();
     });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") return;
       if (!session?.user) {
-        setCueSheets([]);
+        generation++;
+        setCueSheets(guestPlans(true));
         setSignedOut(true);
         setLoaded(true);
         return;
@@ -72,6 +91,7 @@ export default function CueSheetsPage() {
 
     return () => {
       active = false;
+      window.cancelAnimationFrame(dateFrame);
       window.cancelAnimationFrame(frame);
       listener.subscription.unsubscribe();
     };
@@ -81,53 +101,154 @@ export default function CueSheetsPage() {
     if (!deleteTarget) return;
     setDeleting(true);
     setDeleteError("");
-    const cloud = isSupabaseConfigured() ? await deleteCueSheetFromCloud(deleteTarget) : null;
-    if (cloud === "failed") {
+    const cloud =
+      isSupabaseConfigured() && deleteTarget.cloudRevision !== undefined
+        ? await deleteCueSheetFromCloud(deleteTarget)
+        : null;
+    if (cloud === "failed" || cloud === "signed-out") {
       setDeleteError("계정에 저장된 행사 플랜을 보관하지 못했어요. 잠시 후 다시 시도해주세요.");
       setDeleting(false);
       return;
     }
-    setCueSheets(deleteCueSheet(deleteTarget.id));
+    const archived = {
+      ...deleteTarget,
+      archivedAt: new Date().toISOString(),
+      cloudRevision: deleteTarget.cloudRevision === undefined ? undefined : deleteTarget.cloudRevision + 1,
+    };
+    cacheCueSheet(archived);
+    setCueSheets((cues) => cues.map((c) => (c.id === archived.id ? archived : c)));
     setDeleting(false);
     setDeleteTarget(null);
   }
 
+  async function restore(cue: SavedCueSheet) {
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const next = await restorePlan(cue);
+      setCueSheets((cues) => cues.map((c) => (c.id === cue.id ? next : c)));
+      setFilter("전체");
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : "복원에 실패했어요.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  const visible = cueSheets.filter((cue) => {
+    if (filter === "보관함") return !!cue.archivedAt;
+    if (cue.archivedAt) return false;
+    if (filter === "전체") return true;
+    if (!cue.scheduledFor) return filter === "일정 미정";
+    return filter === "예정" ? cue.scheduledFor >= today : cue.scheduledFor < today;
+  });
   return (
     <main className={styles.page}>
       <section className={styles.intro}>
-        <p>MY EVENTS</p>
-        <h1>저장한 행사 플랜을<br />필요할 때 다시 꺼내세요.</h1>
-        <span>{!isSupabaseConfigured() ? "이 브라우저에 저장된 행사 플랜 " + cueSheets.length + "개" : signedOut ? "로그인한 계정의 행사 플랜만 표시됩니다." : `이 기기와 로그인한 계정에서 불러온 행사 플랜 ${cueSheets.length}개`}</span>
+        <div className={styles.titleRow}>
+          <h1>내 행사</h1>
+          <Link href="/create">＋ 행사 만들기</Link>
+        </div>
+        <span>
+          {!isSupabaseConfigured()
+            ? "이 브라우저에 저장된 행사 플랜 " + cueSheets.length + "개"
+            : signedOut
+              ? "이 기기의 행사를 표시합니다. 로그인하면 계정에 플랜을 저장할 수 있어요."
+              : `이 기기와 로그인한 계정에서 불러온 행사 플랜 ${cueSheets.length}개`}
+        </span>
       </section>
 
-      {deleteError && <p className={styles.error} role="alert">{deleteError}</p>}
+      {loaded && cueSheets.length > 0 && (
+        <div className={styles.filters}>
+          {["전체", "예정", "지난 일정", "일정 미정", "보관함"].map((label) => (
+            <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {deleteError && (
+        <p className={styles.error} role="alert">
+          {deleteError}
+        </p>
+      )}
 
-      {signedOut ? (
+      {signedOut && !cueSheets.length ? (
         <section className={styles.signInEmpty}>
           <span>◷</span>
           <h2>행사 플랜을 보려면 로그인하세요.</h2>
-          <p>로그인한 계정의 행사 플랜만 이 화면에 표시됩니다.</p>
+          <p>다른 기기에서 준비한 행사도 계정으로 불러올 수 있어요.</p>
           <Link href="/login">로그인하기</Link>
         </section>
-      ) : loaded && cueSheets.length ? (
+      ) : loaded && visible.length ? (
         <section className={styles.grid}>
-          {cueSheets.map((cue) => (
+          {visible.map((cue) => (
             <article className={styles.card} key={cue.id}>
-              <div className={styles.cardTop}><span>{placeLabels[cue.place]}</span><button onClick={() => setDeleteTarget(cue)} type="button">보관</button></div>
-              <h2>{cue.name}</h2>
-              <p>{new Date(cue.createdAt).toLocaleDateString("ko-KR")} 저장</p>
-              <div className={styles.meta}><span>👥 {cue.people}명</span><span>{cue.mode === "team" ? `🏆 ${cue.teams?.length ?? 2}조 팀전` : cue.mode === "personal" ? "🙋 개인전" : `🔀 ${cue.teams?.length ?? 2}조 + 개인 이벤트`}</span><span>🎮 {cue.games.length}게임</span></div>
-              <div className={styles.total}><span>예상 진행 시간</span><strong>{totalMinutes(cue)}분</strong></div>
-              <Link href={`/play/${cue.id}`}>진행 시작 <span>→</span></Link>
+              <div className={styles.cardTop}>
+                <span>
+                  {cue.scheduledFor?.replaceAll("-", ". ") || "일정 미정"} · {placeLabels[cue.place]}
+                </span>
+                {!cue.archivedAt && (
+                  <button onClick={() => setDeleteTarget(cue)} type="button">
+                    보관
+                  </button>
+                )}
+              </div>
+              <div className={styles.cardBody}>
+                <div>{cue.games[0] && <GameCover game={cue.games[0]} sizes="92px" />}</div>
+                <h2>{cue.archivedAt ? cue.name : <Link href={`/cuesheets/${cue.id}`}>{cue.name}</Link>}</h2>
+              </div>
+              <p>
+                {cue.people}명　·　{cue.games.length}게임　·　{totalMinutes(cue)}분
+              </p>
+              {cue.archivedAt ? (
+                <button className={styles.restore} disabled={deleting} onClick={() => void restore(cue)}>
+                  복원하기
+                </button>
+              ) : (
+                <div className={styles.links}>
+                  <Link href={`/cuesheets/${cue.id}`}>행사 열기</Link>
+                  <Link href={`/cuesheets/${cue.id}?tab=edit`}>편집</Link>
+                  <Link href={`/cuesheets/${cue.id}?tab=records`}>기록</Link>
+                  <Link href={`/play/${cue.id}`}>진행 ›</Link>
+                </div>
+              )}
             </article>
           ))}
         </section>
+      ) : loaded && cueSheets.length ? (
+        <section className={styles.empty}>
+          <h2>{filter === "보관함" ? "보관한 행사가 없어요." : "해당하는 행사가 없어요."}</h2>
+          <button className={styles.restore} onClick={() => setFilter(filter === "전체" ? "보관함" : "전체")}>
+            {filter === "전체" ? "보관함 열기" : "전체 행사 보기"}
+          </button>
+        </section>
       ) : loaded ? (
-        <section className={styles.empty}><span>◷</span><h2>저장한 행사 플랜이 없어요.</h2><p>조건을 고르면 추천 게임을 모아 행사 플랜으로 저장할 수 있어요.</p><Link href="/create">첫 행사 준비하기</Link></section>
+        <section className={styles.empty}>
+          <span>◷</span>
+          <h2>저장한 행사 플랜이 없어요.</h2>
+          <p>조건을 고르면 추천 게임을 모아 행사 플랜으로 저장할 수 있어요.</p>
+          <Link href="/create">첫 행사 준비하기</Link>
+        </section>
       ) : (
         <section className={styles.loading}>행사 플랜을 불러오고 있어요…</section>
       )}
-      <ConfirmDialog cancelLabel="유지하기" confirmLabel="보관하기" description={deleteTarget ? `“${deleteTarget.name}” 행사 플랜을 목록에서 보관합니다. 이미 남긴 진행 기록은 삭제하지 않아요.` : ""} isConfirming={deleting} onCancel={() => { if (!deleting) setDeleteTarget(null); }} onConfirm={() => void remove()} open={Boolean(deleteTarget)} title="행사 플랜을 보관할까요?" />
+      <ConfirmDialog
+        cancelLabel="유지하기"
+        confirmLabel="보관하기"
+        description={
+          deleteTarget
+            ? `“${deleteTarget.name}” 행사 플랜을 목록에서 보관합니다. 이미 남긴 진행 기록은 삭제하지 않아요.`
+            : ""
+        }
+        isConfirming={deleting}
+        onCancel={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+        onConfirm={() => void remove()}
+        open={Boolean(deleteTarget)}
+        title="행사 플랜을 보관할까요?"
+      />
     </main>
   );
 }

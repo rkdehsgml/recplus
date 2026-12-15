@@ -45,3 +45,12 @@
   .form button { width: 100%; margin-top: 3px; }
   .accountFooter { grid-template-columns: 1fr; }
 }
+
+.page { width:min(840px,var(--site-width)); padding-top:var(--page-space); }
+.heading h1 { font-size:var(--title-size); line-height:1.15; font-weight:760; letter-spacing:var(--heading-track); }
+.heading > p:last-child { margin-top:12px; font-size:16px; }
+.panel { margin-top:28px; border:none; box-shadow:var(--panel-shadow); border-radius:var(--panel-radius); padding:clamp(22px,4vw,38px); }
+.panel h2 { font-size:21px; font-weight:710; }
+.form button,.empty a,.accountFooter button { border-radius:99px; min-height:44px; box-shadow:none; }
+.empty > span,.avatar { border-radius:50%; }
+.identity strong { overflow-wrap:anywhere; }

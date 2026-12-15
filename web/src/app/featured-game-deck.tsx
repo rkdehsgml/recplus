@@ -1,13 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { gamePeopleLabel, gameTeamLabel } from "@/lib/game-discovery";
-import { gamePaletteFor } from "@/lib/game-palette";
+import { gameCovers } from "@/data/game-covers";
 import type { GameDefinition } from "@/lib/game-types";
 import styles from "./page.module.css";
-
-const deckIcons = ["💬", "🧠", "🎭", "⚡"];
 
 type FeaturedGameDeckProps = {
   games: GameDefinition[];
@@ -16,23 +15,23 @@ type FeaturedGameDeckProps = {
 export function FeaturedGameDeck({ games }: FeaturedGameDeckProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [stopped, setStopped] = useState(false);
   const pointerStartX = useRef<number | null>(null);
   const didSwipe = useRef(false);
   const gameCount = games.length;
 
   useEffect(() => {
-    if (gameCount < 2 || isPaused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (gameCount < 2 || stopped || isPaused || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const timer = window.setInterval(() => {
       setActiveIndex((current) => (current + 1) % gameCount);
-    }, 4800);
+    }, 6500);
 
     return () => window.clearInterval(timer);
-  }, [gameCount, isPaused]);
+  }, [gameCount, isPaused, stopped]);
 
   if (!gameCount) return null;
 
-  const activeGame = games[activeIndex];
   const orderedGames = games.map((game, index) => ({
     game,
     offset: (index - activeIndex + gameCount) % gameCount,
@@ -57,6 +56,7 @@ export function FeaturedGameDeck({ games }: FeaturedGameDeckProps) {
   return (
     <div
       className={styles.deckWrap}
+      role="region" aria-label="추천 게임"
       tabIndex={0}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
@@ -67,15 +67,6 @@ export function FeaturedGameDeck({ games }: FeaturedGameDeckProps) {
         if (event.key === "ArrowRight") showNext();
       }}
     >
-      <div className={styles.deckControls}>
-        <span>오늘 바로 할 게임</span>
-        <div>
-          <b>추천 게임</b>
-          <button type="button" onClick={showPrevious} aria-label="이전 추천 게임">←</button>
-          <button type="button" onClick={showNext} aria-label="다음 추천 게임">→</button>
-        </div>
-      </div>
-
       <div
         className={styles.deckStage}
         aria-live="polite"
@@ -89,7 +80,8 @@ export function FeaturedGameDeck({ games }: FeaturedGameDeckProps) {
             <Link
               className={styles.deckCard}
               data-offset={offset}
-              data-palette={gamePaletteFor(game.archetype)}
+              draggable={false}
+              aria-hidden={!isActive}
               href={`/games/${game.id}`}
               key={game.id}
               tabIndex={isActive ? 0 : -1}
@@ -106,22 +98,26 @@ export function FeaturedGameDeck({ games }: FeaturedGameDeckProps) {
                 }
               }}
             >
-              <div className={styles.deckCardTop}><span>{deckIcons[games.indexOf(game) % deckIcons.length]}</span><i>{game.duration}분</i></div>
-              <small>{gamePeopleLabel(game)} · {gameTeamLabel(game)}</small>
-              <strong>{game.name}</strong>
-              <p>{game.description}</p>
-              <em>게임 자세히 보기 <span>→</span></em>
+              <div className={styles.cover}>
+                <Image src={gameCovers[game.id] ?? `/games/types/${game.archetype.toLowerCase()}.webp`} alt="" fill sizes="(max-width:600px) 56vw, 320px" draggable={false} />
+              </div>
+              <div className={styles.caption}>
+                <strong>{game.name}</strong>
+                <small>{game.duration}분 · {gamePeopleLabel(game)} · {gameTeamLabel(game)}</small>
+                <span aria-hidden="true">↗</span>
+              </div>
             </Link>
           );
         })}
       </div>
 
       <div className={styles.deckFooter}>
-        <span><b>{activeIndex + 1}</b> / {gameCount}</span>
+        <button type="button" onClick={showPrevious} aria-label="이전 추천 게임">‹</button>
         <div aria-label="추천 게임 선택">
           {games.map((game, index) => <button className={index === activeIndex ? styles.deckDotActive : undefined} type="button" onClick={() => setActiveIndex(index)} key={game.id} aria-label={`${game.name} 보기`} aria-current={index === activeIndex ? "true" : undefined} />)}
         </div>
-        <Link href={`/games/${activeGame.id}`}>현재 게임 보기 <span>→</span></Link>
+        <button type="button" onClick={showNext} aria-label="다음 추천 게임">›</button>
+        <button className={styles.pause} type="button" onClick={() => { setStopped(!stopped); setIsPaused(false); }} aria-label={stopped ? "자동 재생" : "일시 정지"}>{stopped ? "▶" : "Ⅱ"}</button>
       </div>
     </div>
   );

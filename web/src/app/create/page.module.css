@@ -1,4 +1,7 @@
 .page { min-height: 0; padding: 40px 0 54px; background: radial-gradient(circle at 74% 10%, #e8f4ff, transparent 29%), var(--background); }
+@media (min-width: 1021px) and (hover: hover) and (pointer: fine) {
+  .page { background: transparent; }
+}
 .header, .wizard { width: min(100% - 40px, 620px); margin: 0 auto; }
 .header { display: flex; height: 82px; align-items: center; justify-content: space-between; }
 .brand { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 750; letter-spacing: -.04em; }
@@ -95,3 +98,57 @@
 .chips, .timeOptions { grid-template-columns: repeat(auto-fit, minmax(68px, 1fr)); }.chips button, .timeOptions button { min-width: 0; min-height: 54px; padding-right: 8px; padding-left: 8px; line-height: 1.25; white-space: normal; }.desktopFooter > * { min-width: 0; }
 @media (max-width: 520px) { .primaryButton, .backButton { max-inline-size: 100%; white-space: normal; }.primaryButton { min-height: 50px; } }
 @media (max-width: 380px) { .chips, .timeOptions { grid-template-columns: repeat(2, minmax(0, 1fr)); }.teamNames { grid-template-columns: 1fr; }.mobileFooter > div { gap: 6px; padding-right: 10px; padding-left: 10px; }.mobileFooter button:first-child, .mobileFooter :global(.mobileStepPrimary) { width: 62px; min-width: 62px; }.mobileFooter :global(.mobileStepSubmit) { width: 96px; min-width: 96px; }.primaryButton, .backButton { padding-right: 14px; padding-left: 14px; font-size: 13px; } }
+
+.page { background:transparent; padding-top:var(--page-space); }
+.workspace { width:var(--site-width); gap:clamp(24px,5vw,68px); }
+.desktopRail { padding-top:14px; }
+.railIntro p { display:none; }
+.railIntro h1 { font-size:clamp(32px,3.4vw,44px); font-weight:750; letter-spacing:var(--heading-track); }
+.railIntro > span,.stepNav strong { font-size:15px; }
+.stepNav small,.railTip p { font-size:13px; }
+.stepNav button { padding:14px; gap:14px; border-radius:17px; }
+.stepNav .stepNavActive { background:var(--surface); border-color:transparent; box-shadow:var(--panel-shadow); }
+.stepNav i { width:32px; height:32px; border-radius:50%; font-size:14px; }
+.railTip { margin-top:28px; border-radius:18px; padding:17px; }
+.wizard { background:white; border:none; border-radius:var(--panel-radius); box-shadow:var(--panel-shadow); padding:32px 36px 38px; }
+.step h1 { font-size:clamp(32px,3.4vw,44px); letter-spacing:var(--heading-track); font-weight:740; }
+.step .stepLabel { letter-spacing:-.01em; font-size:14px; }
+.description { font-size:16px; margin-top:12px; }
+.step .option,.step .modeCards button,.timeOptions button { border:1.5px solid var(--line); box-shadow:none; background:white; }
+.step .option { align-items:center; min-height:90px; }
+.step .selected,.step .modeCards .modeSelected,.step .timeSelected { background:#f0f7ff; border-color:var(--blue); box-shadow:inset 0 0 0 .5px var(--blue); }
+.step .optionIcon { background:var(--fill); border-radius:15px; }
+.step .selected .optionIcon { background:white; }
+.step .option strong { font-size:17px; }
+.step .option small,.step .modeCards small { font-size:13px; line-height:1.48; }
+.desktopFooter .primaryButton,.mobileFooter button,.chips button { border-radius:99px; box-shadow:none; }
+.desktopFooter .primaryButton { padding:13px 24px; font-size:16px; }
+.selection { display:flex; align-items:center; gap:12px; background:#f1f6fd; border-radius:16px; padding:12px; margin:0 0 28px; }
+.selection div { width:74px; aspect-ratio:1.28; position:relative; overflow:hidden; border-radius:12px; flex:none; }
+.selection span { display:grid; gap:4px; }
+.selection small { color:var(--muted); }
+.selection button { font-size:20px; margin-left:auto; padding:6px; }
+@media(min-width:721px) and (max-width:1010px) {
+  .workspace { grid-template-columns:220px minmax(0,1fr); gap:24px; }
+  .wizard { padding:28px 20px; }
+  .options,.modeCards { grid-template-columns:1fr; }
+  .modeMixed { grid-column:1/-1; }
+}
+@media(max-width:720px) {
+  .page { padding-top:0; }
+  .workspace { margin:auto; }
+  .wizard { width:100%; padding:26px 0 calc(108px + env(safe-area-inset-bottom)); background:transparent; box-shadow:none; }
+  .progress { margin-bottom:24px; }
+  .step h1 { font-size:clamp(27px,7.6vw,36px); }
+  .description { font-size:15px; line-height:1.5; margin:10px 0 22px; }
+  .step .option { min-height:76px; padding:12px 14px; border-radius:18px; }
+  .step .option strong { font-size:16px; }
+  .step .option small { margin-top:3px; }
+  .selection { margin-bottom:18px; }
+  .selection div { width:54px; }
+  .selection b { font-size:14px; }
+  .mobileFooter { padding-bottom:env(safe-area-inset-bottom); }
+  .mobileFooter :global(.mobileStepPrimary) { width:auto; min-width:88px; padding-inline:14px; border-radius:99px; font-size:14px; min-height:44px; }
+  .mobileFooter :global(.mobileStepSubmit) { width:auto; min-width:106px; padding-inline:10px; }
+  .mobileFooter strong { font-size:14px; }
+}

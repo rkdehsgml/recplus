@@ -54,6 +54,7 @@ export type GameAppearance = {
 };
 
 export type GameDefinition = {
+  editorial?: import("./editorial").Editorial;
   id: string;
   name: string;
   archetype: Archetype;
@@ -77,6 +78,7 @@ export type GameDefinition = {
   /** 이전 localStorage 데이터 호환용. 새 데이터에는 사용하지 않습니다. */
   prompts?: string[];
   source: "official" | "custom";
+  contributed?: boolean;
   createdAt?: string;
   updatedAt?: string;
   moderationStatus?: "archived" | "draft" | "pending_review" | "published" | "rejected";

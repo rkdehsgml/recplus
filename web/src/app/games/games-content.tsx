@@ -1,29 +1,69 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import BrandSelect from "@/app/ui/brand-select";
-import SidebarNav, { type SidebarNavGroup } from "@/app/sidebar-nav";
+import ConfirmDialog from "@/app/ui/confirm-dialog";
+import buttons from "@/app/ui/brand-button.module.css";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { editorialFor, matchesPeriod } from "@/lib/editorial";
+import { addedTime } from "@/lib/game-history";
+import { GameActions, GameByline, GameCover, useLibraryQuery, GameDates, GameFacts, Icon } from "./game-ui";
 import { deleteCustomGame } from "@/lib/custom-games";
 import { deleteCustomGameFromCloud } from "@/lib/custom-game-store";
-import { fitsEventContext, gameContextLabel, gamePeopleLabel, gameTeamLabel } from "@/lib/game-discovery";
-import { gamePaletteFor } from "@/lib/game-palette";
-import { archetypeLabels, difficultyLabels, eventContexts, gameOriginDescriptions, gameOriginFor, gameOriginLabels, gameOrigins, gameSeries, gameSeriesDescriptions, gameSeriesFor, gameSeriesLabels, type EventContext, type GameDefinition, type GameOrigin, type GameSeries } from "@/lib/game-types";
+import { fitsEventContext, gameContextLabel } from "@/lib/game-discovery";
+import { difficultyLabels, phaseLabels, placeLabels, places, archetypeLabels, archetypes, eventContexts, gameOriginFor, gameOriginLabels, gameOrigins, gameSeries, gameSeriesFor, gameSeriesLabels, type EventContext, type GameDefinition } from "@/lib/game-types";
+import { addedItemsFor } from "@/lib/item-packs";
+import { useItemPacks } from "@/lib/use-item-packs";
 import { useGameCatalog } from "@/lib/use-game-catalog";
 import { useCustomGames } from "@/lib/use-custom-games";
 import styles from "./page.module.css";
 
-const icons = { QUIZ: "🧠", TALK: "💬", SURVIVAL: "⚡", PERFORM: "🎭", PICK: "🎰", BOMB: "💣" } as const;
-const contextFilters: { id: "all" | EventContext; label: string }[] = [{ id: "all", label: "모든 상황" }, ...eventContexts.map((context) => ({ id: context, label: gameContextLabel(context) }))];
+const contextFilters: { value: "all" | EventContext; label: string }[] = [{ value: "all", label: "모든 상황" }, ...eventContexts.map((context) => ({ value: context, label: gameContextLabel(context) }))];
 
 type PeopleFilter = "all" | "small" | "medium" | "large";
 type TimeFilter = "all" | "quick" | "standard" | "long";
 type QuickFilter = "all" | "no-prep" | "high-energy" | "easy";
-type SortOption = "recommended" | "shortest" | "largest";
-type OriginFilter = "all" | GameOrigin;
-type SeriesFilter = "all" | GameSeries;
+const sortOptions = [
+  { value: "recommended", label: "추천순" }, { value: "newest", label: "최근 등록순" },
+  { value: "shortest", label: "짧은 시간순" }, { value: "largest", label: "많은 인원순" },
+] as const;
+const histories = [
+  { value: "all", label: "전체 기록" }, { value: "trend", label: "유행 기록 있음" },
+  { value: "aired", label: "방송 연도 확인" }, { value: "2000", label: "2000년대" },
+  { value: "2010", label: "2010년대" }, { value: "2020", label: "2020년대" },
+] as const;
+type SortOption = typeof sortOptions[number]["value"];
 
-const quickFilters: { id: QuickFilter; label: string }[] = [{ id: "all", label: "전체" }, { id: "no-prep", label: "준비물 없음" }, { id: "high-energy", label: "텐션 올리기" }, { id: "easy", label: "진행 쉬움" }];
+function choice<T extends string>(values: readonly T[], value: string | null, fallback: T | "all" = "all") {
+  return values.find(item => item === value) ?? fallback;
+}
+
+function updateParams(changes: Record<string, string>) {
+  const url = new URL(window.location.href);
+  for (const [key, value] of Object.entries(changes)) {
+    if (!value || (key !== "q" && key !== "group" && ["all", "recommended"].includes(value))) url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+  }
+  window.history.replaceState(null, "", url.pathname + url.search);
+}
+
+function matchesSearch(game: GameDefinition, query: string) {
+  const guide = editorialFor(game);
+  const text = [
+    game.name, game.description, guide.fit, ...game.ruleSteps, archetypeLabels[game.archetype], phaseLabels[game.phase],
+    gameOriginLabels[gameOriginFor(game)], ...gameSeriesFor(game).map(item => gameSeriesLabels[item]),
+    ...game.places.map(place => placeLabels[place]), ...game.profile?.preparations ?? [],
+    ...game.profile?.contexts.map(gameContextLabel) ?? [], ...guide.collections, ...guide.trends.map(t=>t.period), ...guide.shows.map(s=>s.program+" "+s.year),
+  ].join(" ").toLowerCase();
+  return query.split(/\s+/).every(term => text.includes(term));
+}
+
+const quickFilters: { value: QuickFilter; label: string }[] = [{ value: "all", label: "전체" }, { value: "no-prep", label: "준비물 없음" }, { value: "high-energy", label: "텐션 올리기" }, { value: "easy", label: "진행 쉬움" }];
+
+const peopleLabels = { small: "10명 이하", medium: "11~30명", large: "31명 이상" } as const;
+const timeLabels = { quick: "10분 이하", standard: "15분 이하", long: "20분 이상" } as const;
 
 function matchesPeople(game: GameDefinition, filter: PeopleFilter) {
   if (filter === "all") return true;
@@ -49,28 +89,44 @@ function matchesQuickFilter(game: GameDefinition, filter: QuickFilter) {
   return game.profile?.difficulty === "easy";
 }
 
+// Start with different formats and equipment needs, keeping the user's own games first.
+const starters = ["balance", "person-quiz", "charades", "time-bomb", "nunchi", "penalty-wheel"];
+function starterRank(game: GameDefinition) {
+  const index = starters.indexOf(game.id);
+  return index === -1 ? starters.length : index;
+}
+
 function sortGames(list: GameDefinition[], sort: SortOption) {
   return [...list].sort((left, right) => {
+    if (sort === "newest") return addedTime(right) - addedTime(left) || left.name.localeCompare(right.name, "ko");
     if (sort === "shortest") return left.duration - right.duration || right.energy - left.energy;
     if (sort === "largest") return (right.profile?.people.max ?? 0) - (left.profile?.people.max ?? 0) || left.duration - right.duration;
-    return Number(right.source === "custom") - Number(left.source === "custom") || right.energy - left.energy || left.duration - right.duration;
+    return Number(right.source === "custom") - Number(left.source === "custom") || starterRank(left) - starterRank(right) || right.energy - left.energy || left.duration - right.duration;
   });
 }
 
-type GamesContentProps = { initialContext: "all" | EventContext; initialOrigin: OriginFilter; initialSeries: SeriesFilter };
-
-export default function GamesContent({ initialContext, initialOrigin, initialSeries }: GamesContentProps) {
+export default function GamesContent() {
+  const libraryQuery = useLibraryQuery();
   const { games: catalog } = useGameCatalog();
-  const searchRef = useRef<HTMLInputElement>(null);
   const { games: customGames, setGames: setCustomGames } = useCustomGames();
-  const [series, setSeries] = useState<SeriesFilter>(initialSeries);
-  const [origin, setOrigin] = useState<OriginFilter>(initialOrigin);
-  const [context, setContext] = useState<"all" | EventContext>(initialContext);
-  const [people, setPeople] = useState<PeopleFilter>("all");
-  const [time, setTime] = useState<TimeFilter>("all");
-  const [quickFilter, setQuickFilter] = useState<QuickFilter>("all");
-  const [sort, setSort] = useState<SortOption>("recommended");
-  const [query, setQuery] = useState("");
+  const { packs } = useItemPacks();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const params = useSearchParams();
+  const series = choice(gameSeries, params.get("series"));
+  const origin = series === "all" ? choice(gameOrigins, params.get("origin")) : "all";
+  const context = choice(eventContexts, params.get("context"));
+  const people = choice(["small", "medium", "large"] as const, params.get("people"));
+  const time = choice(["quick", "standard", "long"] as const, params.get("time"));
+  const quickFilter = choice(quickFilters.map(option => option.value), params.get("condition"));
+  const size = /^\d{1,5}$/.test(params.get("size") ?? "") ? params.get("size")! : "";
+  const venue = choice(places,params.get("place"));
+  const group = params.get("group") ?? "";
+  const category = choice(archetypes, params.get("type"));
+  const history = choice(histories.map(option => option.value), params.get("history"));
+  const sort = sortOptions.find(option => option.value === params.get("sort"))?.value ?? "recommended";
+  const query = params.get("q") ?? "";
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<GameDefinition | null>(null);
 
   useEffect(() => {
     function focusSearch(event: KeyboardEvent) {
@@ -84,109 +140,173 @@ export default function GamesContent({ initialContext, initialOrigin, initialSer
   }, []);
 
   const allGames = useMemo(() => [...new Map([...catalog, ...customGames].map((game) => [game.id, game])).values()], [catalog, customGames]);
-  const seriesCounts = useMemo(() => Object.fromEntries(gameSeries.map((item) => [item, allGames.filter((game) => gameSeriesFor(game).includes(item)).length])) as Record<GameSeries, number>, [allGames]);
-  const originCounts = useMemo(() => Object.fromEntries(gameOrigins.map((item) => [item, allGames.filter((game) => gameOriginFor(game) === item).length])) as Record<GameOrigin, number>, [allGames]);
-
+  const groups = [...new Set(catalog.flatMap(g=>editorialFor(g).collections))].sort();
   const gameList = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
     const matched = allGames
-      .filter((game) => series === "all" || gameSeriesFor(game).includes(series))
+      .filter((game) => category === "all" || game.archetype === category)
+      .filter((game) => series === "all" || gameSeriesFor(game).includes(series) || editorialFor(game).shows.some(s=>s.program===gameSeriesLabels[series]))
       .filter((game) => origin === "all" || gameOriginFor(game) === origin)
       .filter((game) => fitsEventContext(game, context))
-      .filter((game) => matchesPeople(game, people))
+      .filter(game => !size ? matchesPeople(game, people) : !!game.profile && game.profile.people.min <= +size && (game.profile.people.max ?? Infinity) >= +size)
+      .filter(game => venue === "all" || game.places.includes(venue))
+      .filter(game => !group || editorialFor(game).collections.includes(group))
       .filter((game) => matchesTime(game, time))
       .filter((game) => matchesQuickFilter(game, quickFilter))
-      .filter((game) => !normalizedQuery || [game.name, game.description, archetypeLabels[game.archetype], gameOriginLabels[gameOriginFor(game)], ...gameSeriesFor(game).map((item) => gameSeriesLabels[item])].join(" ").toLowerCase().includes(normalizedQuery));
+      .filter(game => matchesPeriod(editorialFor(game), history))
+      .filter(game => !normalizedQuery || matchesSearch(game, normalizedQuery));
     return sortGames(matched, sort);
-  }, [allGames, context, origin, people, query, quickFilter, series, sort, time]);
+  }, [allGames, category, group, size, venue, context, history, origin, people, query, quickFilter, series, sort, time]);
 
-  const hasActiveFilters = series !== "all" || origin !== "all" || context !== "all" || people !== "all" || time !== "all" || quickFilter !== "all" || query.trim().length > 0 || sort !== "recommended";
-  const collectionTitle = series !== "all" ? gameSeriesLabels[series] : origin !== "all" ? gameOriginLabels[origin] : "모든 게임";
-  const resultTitle = context === "all" ? collectionTitle : `${collectionTitle} · ${gameContextLabel(context)}`;
-  const collectionDescription = series !== "all"
-    ? gameSeriesDescriptions[series]
-    : origin !== "all"
-      ? gameOriginDescriptions[origin]
-      : "프로그램이나 포맷을 하나 고르거나, 모임 조건으로 바로 좁혀보세요.";
-  const sidebarGroups: SidebarNavGroup[] = [
-    {
-      id: "library",
-      label: "라이브러리",
-      items: [{ id: "all", label: "전체 게임", icon: "⌂", badge: allGames.length, active: series === "all" && origin === "all", onSelect: showAllCollections }],
-    },
-    {
-      id: "programs",
-      label: "프로그램",
-      items: gameSeries.map((item) => ({ id: item, label: gameSeriesLabels[item], icon: "▦", badge: seriesCounts[item], active: series === item, onSelect: () => selectSeries(item) })),
-    },
-    {
-      id: "roots",
-      label: "게임의 출발점",
-      items: gameOrigins.map((item) => ({ id: item, label: gameOriginLabels[item], icon: "◇", badge: originCounts[item], active: origin === item, onSelect: () => selectOrigin(item) })),
-    },
-    {
-      id: "occasion",
-      label: "모임 상황",
-      items: contextFilters.map((filter) => ({ id: filter.id, label: filter.label, icon: filter.id === "all" ? "○" : "·", active: context === filter.id, level: filter.id === "all" ? 1 : 2, onSelect: () => setContext(filter.id) })),
-    },
-  ];
+  // Series and origins share one collection selector; their identifiers are disjoint.
+  const collection = series !== "all" ? series : origin;
+  const filters = [
+    [size && size+"명","size"], [venue !== "all" && placeLabels[venue],"place"], [group,"group"],
+    [series !== "all" && gameSeriesLabels[series],"series"],
+    [origin !== "all" && gameOriginLabels[origin],"origin"],
+    [context !== "all" && gameContextLabel(context),"context"],
+    [history !== "all" && histories.find(option => option.value === history)?.label,"history"],
+    [!size && people !== "all" && peopleLabels[people],"people"],
+    [time !== "all" && timeLabels[time],"time"],
+    [quickFilter !== "all" && quickFilters.find(f => f.value === quickFilter)?.label,"condition"],
+  ] as const;
+  const filterLabels = filters.filter(([label])=>label);
+  const hasActiveFilters = filterLabels.length > 0 || category !== "all" || query.length > 0 || sort !== "recommended";
 
   function clearFilters() {
-    setSeries("all"); setOrigin("all"); setContext("all"); setPeople("all"); setTime("all"); setQuickFilter("all"); setSort("recommended"); setQuery("");
+    window.history.replaceState(null, "", "/games");
   }
 
-  function selectSeries(nextSeries: SeriesFilter) {
-    setSeries(nextSeries);
-    setOrigin("all");
-  }
-
-  function selectOrigin(nextOrigin: OriginFilter) {
-    setOrigin(nextOrigin);
-    setSeries("all");
-  }
-
-  function showAllCollections() {
-    setSeries("all");
-    setOrigin("all");
-  }
-
-  async function removeGame(game: GameDefinition) {
-    if (!window.confirm(`“${game.name}”을 내 게임에서 삭제할까요?`)) return;
-    setCustomGames(deleteCustomGame(game.id));
-    await deleteCustomGameFromCloud(game.id);
+  async function removeGame() {
+    if (!deleteTarget) return;
+    setCustomGames(deleteCustomGame(deleteTarget.id));
+    setDeleteTarget(null);
+    if (isSupabaseConfigured()) await deleteCustomGameFromCloud(deleteTarget.id);
   }
 
   return (
     <main className={styles.page}>
-      <div className={styles.libraryLayout}>
-        <SidebarNav
-          ariaLabel="게임 라이브러리 분류"
-          title="게임 라이브러리"
-          subtitle="컬렉션으로 빠르게 찾기"
-          activeLabel={resultTitle}
-          groups={sidebarGroups}
-          footer={<Link href="/games/new"><span aria-hidden="true">＋</span><strong>내 게임 추가</strong><small>자주 쓰는 진행 게임을 라이브러리에 저장하세요.</small></Link>}
-        />
+      <header className={styles.heading}>
+        <div><h1>게임 라이브러리</h1><p>인원과 장소부터 진행 방법까지, 모임에 맞는 게임을 비교해 보세요.</p></div>
+        <Link className={buttons.primary} href="/games/new">내 게임 만들기 <span aria-hidden="true">›</span></Link>
+      </header>
 
-          <section className={styles.catalog} aria-label="게임 목록">
-            <header className={styles.catalogHeader}>
-              <div><p>GAME LIBRARY</p><h1>{resultTitle}</h1><span>{collectionDescription}</span></div>
-            <Link className={styles.planButton} href="/create">행사 플랜 만들기 <i aria-hidden="true">→</i></Link>
-          </header>
-          <section className={styles.discoveryControls} aria-label="게임 검색 및 빠른 조건">
-            <div className={styles.resultToolbar}>
-              <label className={styles.search}><span aria-hidden="true">⌕</span><input ref={searchRef} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="게임 이름, 프로그램, 유형 검색" /><kbd>⌘ K</kbd></label>
-            </div>
-            <div className={styles.quickControls}><span>빠른 조건</span><nav aria-label="빠른 게임 조건">{quickFilters.map((filter) => <button className={quickFilter === filter.id ? styles.quickActive : ""} aria-pressed={quickFilter === filter.id} onClick={() => setQuickFilter(filter.id)} key={filter.id}>{filter.label}</button>)}</nav>{hasActiveFilters && <button className={styles.resetButton} onClick={clearFilters}>초기화</button>}</div>
-          </section>
-          <div className={styles.listHeader}>
-            <p className={styles.resultCount}><span>게임 목록</span><b>{gameList.length}</b>개</p>
-            <label className={styles.sort}><span>정렬</span><BrandSelect aria-label="게임 정렬" value={sort} onValueChange={setSort} options={[{ value: "recommended", label: "추천순" }, { value: "shortest", label: "짧은 시간순" }, { value: "largest", label: "많은 인원순" }] as const} variant="compact" /></label>
+      <nav className={styles.categories} aria-label="게임 유형">
+        {(["all", ...archetypes] as const).map((item) => (
+          <button className={buttons.choice} key={item} aria-pressed={category === item} onClick={() => updateParams({ type: item })}>
+            {item === "all" ? "전체" : archetypeLabels[item]}
+          </button>
+        ))}
+      </nav>
+
+      <section className={styles.controls} aria-label="게임 찾기">
+        <div className={styles.toolbar}>
+          <label className={styles.search}><Icon name="search"/><input type="search" aria-label="게임 검색" placeholder="게임, 프로그램, 장소 검색"
+            ref={searchRef} value={query} onChange={event => updateParams({ q: event.target.value })} /></label>
+          <button className={buttons.secondary} aria-expanded={filtersOpen} aria-controls="library-filters"
+            onClick={() => setFiltersOpen(!filtersOpen)}>
+            <Icon name="filters" /> 상세 조건{filterLabels.length > 0 && ` (${filterLabels.length})`}
+          </button>
+        </div>
+        <div id="library-filters" className={styles.filters} hidden={!filtersOpen}>
+          <label className={styles.field}>정확한 인원
+            <input type="text" inputMode="numeric" placeholder="예. 20명" maxLength={5} value={size} onChange={e=>updateParams({size:e.target.value.replace(/[^0-9]/g,""),people:""})} />
+          </label>
+          <div className={styles.field}><span>장소</span>
+            <BrandSelect aria-label="장소" value={venue} onValueChange={place=>updateParams({place})} options={[{value:"all",label:"모든 장소"},...places.map(value=>({value,label:placeLabels[value]}))]}/>
           </div>
+          {groups.length>0 && <div className={styles.field}><span>추천 컬렉션</span>
+            <BrandSelect aria-label="추천 컬렉션" value={group} onValueChange={group=>updateParams({group})} options={[{value:"",label:"전체 모음"},...groups.map(value=>({value,label:value}))]}/>
+          </div>}
+          <div className={styles.field}>
+            <span>프로그램·출처</span>
+            <BrandSelect aria-label="컬렉션" value={collection} onValueChange={value => {
+                updateParams({ series: choice(gameSeries, value), origin: choice(gameOrigins, value) });
+              }}
+              options={[{ value: "all", label: "전체 컬렉션" }, ...gameSeries.map(value => ({ value, label: gameSeriesLabels[value] })), ...gameOrigins.map(value => ({ value, label: gameOriginLabels[value] }))] as const} />
+          </div>
+          <div className={styles.field}>
+            <span>모임 상황</span>
+            <BrandSelect aria-label="모임 상황" value={context} onValueChange={value => updateParams({ context: value })}
+              options={contextFilters} />
+          </div>
+          <div className={styles.field}>
+            <span>인원</span>
+            <BrandSelect aria-label="인원" value={people} onValueChange={value => updateParams({ people: value, size: "" })}
+              options={[{ value: "all", label: "모든 인원" }, { value: "small", label: peopleLabels.small }, { value: "medium", label: peopleLabels.medium }, { value: "large", label: peopleLabels.large }] as const} />
+          </div>
+          <div className={styles.field}>
+            <span>소요 시간</span>
+            <BrandSelect aria-label="소요 시간" value={time} onValueChange={value => updateParams({ time: value })}
+              options={[{ value: "all", label: "모든 시간" }, { value: "quick", label: timeLabels.quick }, { value: "standard", label: timeLabels.standard }, { value: "long", label: timeLabels.long }] as const} />
+          </div>
+          <div className={styles.field}>
+            <span>진행 조건</span>
+            <BrandSelect aria-label="진행 조건" value={quickFilter} onValueChange={value => updateParams({ condition: value })}
+              options={quickFilters} />
+          </div>
+          <div className={styles.field}>
+            <span>유행·방송 시기</span>
+            <BrandSelect aria-label="유행·방송 시기" value={history} onValueChange={value => updateParams({ history: value })} options={histories} />
+          </div>
+        </div>
+      <div className={styles.results}>
+        <div className={styles.summary}><strong aria-live="polite">게임 {gameList.length}개</strong>
 
-          {gameList.length ? <div className={styles.gameGrid} role="list">{gameList.map((game) => <article className={styles.gameCard} data-palette={gamePaletteFor(game.archetype)} role="listitem" key={game.id}><Link href={`/games/${game.id}`}><div className={styles.rowBadges}>{gameSeriesFor(game).map((item) => <i className={styles.seriesBadge} key={item}>{gameSeriesLabels[item]}</i>)}<i>{gameOriginLabels[gameOriginFor(game)]}</i></div><div className={styles.gameHeading}><div className={styles.gameIcon} aria-hidden="true">{icons[game.archetype]}</div><h3>{game.name}</h3></div><p>{game.description}</p><div className={styles.cardMeta}><span>{gamePeopleLabel(game)}</span><span>{game.duration}분</span><span>{gameTeamLabel(game)}</span></div><footer><span>{game.profile ? difficultyLabels[game.profile.difficulty] : archetypeLabels[game.archetype]}</span><b>게임 보기 <i>→</i></b></footer></Link>{game.source === "custom" && <button className={styles.deleteButton} onClick={() => removeGame(game)}>삭제</button>}</article>)}</div> : <section className={styles.empty}><span>✦</span><h2>조건에 맞는 게임을 찾지 못했어요.</h2><p>컬렉션은 하나만 선택되고 있어요. 모임 상황이나 빠른 조건을 조금 넓혀보세요.</p><button onClick={clearFilters}>전체 게임 보기</button></section>}
-        </section>
+          {hasActiveFilters && <button className={buttons.secondary} onClick={clearFilters}>초기화</button>}
+        </div>
+        <BrandSelect aria-label="게임 정렬" variant="compact" value={sort} onValueChange={value => updateParams({ sort: value })}
+          options={sortOptions} />
       </div>
+      </section>
+      {filterLabels.length > 0 && <div className={styles.chips}>{filterLabels.map(([label,key])=><button key={key} aria-label={label + " 조건 해제"} onClick={()=>updateParams({[key]:""})}>{label} ×</button>)}</div>}
+      {gameList.length > 0 ? (
+        <ul className={styles.grid} aria-label="게임 목록">
+          {gameList.map(game => {
+            const id = encodeURIComponent(game.id);
+            const { tips: [tip], fit } = editorialFor(game);
+            const preparations = game.profile?.preparations.join(", ");
+            return <li key={game.id}>
+              <article className={styles.card}>
+                <Link href={`/games/${id}${libraryQuery}`} className={styles.entry} prefetch={false}>
+                  <div className={styles.art}>
+                    <GameCover game={game} sizes="(max-width:620px) 96vw, (max-width:1000px) 48vw, 380px" />
+                    <span>{archetypeLabels[game.archetype]}</span>
+                  </div>
+                  <div className={styles.copy}>
+                    <GameByline game={game} />
+                    <h2>{game.name}</h2>
+                    <p className={styles.description}>{game.description}{fit && " " + fit}</p>
+                    <GameFacts game={game} extraCount={addedItemsFor(game, packs).length} />
+                    <GameDates game={game} />
+                  </div>
+                </Link>
+                <div className={styles.foot}>
+                  <details className={styles.preview}>
+                    <summary>진행 미리보기</summary>
+                    <div>
+                      <b>{phaseLabels[game.phase]}{game.profile && ` · ${difficultyLabels[game.profile.difficulty]}`}</b>
+                      {preparations && <p>준비물 · {preparations}</p>}
+                      <p>{tip ?? game.ruleSteps[0] ?? game.hostScript}</p>
+                      <Link href={`/games/${id}${libraryQuery}`}>전체 규칙 보기 ›</Link>
+                    </div>
+                  </details>
+                  <div className={styles.cardActions}>
+                    <GameActions game={game} />
+                    {game.source === "custom" && <button className={buttons.danger} aria-label={`${game.name} 삭제`} onClick={() => setDeleteTarget(game)}>삭제</button>}
+                  </div>
+                </div>
+              </article>
+            </li>;
+          })}
+        </ul>
+      ) : (
+        <div className={styles.empty}><h2>조건에 맞는 게임이 없습니다</h2><button className={buttons.secondary} onClick={clearFilters}>전체 게임 보기</button></div>
+      )}
+
+      <ConfirmDialog open={deleteTarget !== null} title="내 게임에서 삭제할까요?"
+        description={`“${deleteTarget?.name ?? ""}”을 내 게임 목록에서 삭제합니다.`}
+        confirmLabel="삭제하기" onCancel={() => setDeleteTarget(null)} onConfirm={removeGame} />
     </main>
   );
 }

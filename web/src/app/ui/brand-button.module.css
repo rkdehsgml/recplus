@@ -1,0 +1,27 @@
+.base {
+  display: inline-flex;
+  flex: none;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: 99px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.base:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.primary { composes: base; color: white; background: var(--blue); }
+.primary:hover { background: var(--blue-hover); }
+.secondary, .choice { color: var(--foreground); background: var(--surface); border-color: var(--line); }
+.secondary { composes: base; }
+.choice { composes: base; min-height: 36px; border-radius: 99px; }
+.choice:hover, .secondary:hover { background: var(--surface-muted); border-color: #a9bfd0; }
+.choice[aria-pressed="true"], .secondary[aria-expanded="true"] { color:white; background:var(--foreground); border-color:var(--foreground); }
+.danger { composes: base; min-height: 32px; color: #a02b27; background: #fff1ef; }
+.danger:hover { background: #ffe3df; }

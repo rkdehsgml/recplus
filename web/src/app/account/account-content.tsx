@@ -98,9 +98,8 @@ export default function AccountContent({ supportEmail }: { supportEmail?: string
   return (
     <main className={styles.page}>
       <section className={styles.heading}>
-        <p className={styles.eyebrow}>ACCOUNT SETTINGS</p>
-        <h1>내 계정과 로그인 방식을<br />관리하세요.</h1>
-        <p>행사 플랜은 로그인한 계정에만 저장됩니다. 비밀번호를 설정하면 메일 링크를 기다리지 않고 바로 로그인할 수 있어요.</p>
+        <h1>계정 설정</h1>
+        <p>로그인 방식과 비밀번호를 관리하세요.</p>
       </section>
 
       <section className={styles.panel} aria-busy={loading}>

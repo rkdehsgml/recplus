@@ -6,15 +6,16 @@ import { createPortal } from "react-dom";
 import { arrangeByMoodFlow } from "@/engine/mood-flow";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { fitsCurrentConditions, replaceGame, playModeFor, type RecommendedGame, type RecommendationInput } from "@/engine/recommend";
-import { cacheCueSheet, saveCueSheet, updateCueSheet, type SavedCueSheet } from "@/lib/cuesheets";
-import { saveCueSheetToCloud } from "@/lib/event-plan-store";
-import { phaseLabels, placeLabels, type GameDefinition, type Phase } from "@/lib/game-types";
+import { prepareCueSheet, prepareUpdate, type SavedCueSheet } from "@/lib/cuesheets";
+import { persistPlan } from "@/lib/event-plan-store";
+import { phaseLabels, places, placeLabels, type GameDefinition, type Phase } from "@/lib/game-types";
 import styles from "./page.module.css";
 
 type EditableCueProps = {
   games: GameDefinition[];
   initialCue: RecommendedGame[];
   input: RecommendationInput;
+  existing?: SavedCueSheet;
 };
 
 function eventModeLabel(input: RecommendationInput) {
@@ -23,12 +24,20 @@ function eventModeLabel(input: RecommendationInput) {
   return `🔀 ${input.teams?.length ?? 2}조 팀전 + 개인 이벤트`;
 }
 
-export default function EditableCue({ games, initialCue, input }: EditableCueProps) {
+export default function EditableCue({ games, initialCue, input: original, existing }: EditableCueProps) {
+  const [input,setInput] = useState<RecommendationInput>(()=>({
+    people:original.people, place:original.place, mode:original.mode, targetMinutes:original.targetMinutes, teams:original.teams
+  }));
+  const [savedInput,setSavedInput] = useState(input);
+  const [date,setDate] = useState(existing?.scheduledFor ?? "");
+  const valid = input.people >= 1 && input.people <= 10000 && Number.isInteger(input.people)
+    && input.targetMinutes >= 1 && input.targetMinutes <= 1440 && Number.isInteger(input.targetMinutes)
+    && (input.mode === "personal" || !input.teams?.some(t => !t.name.trim()));
   const [cue, setCue] = useState(initialCue);
-  const [name, setName] = useState(`${placeLabels[input.place]} ${input.targetMinutes}분 행사 플랜`);
+  const [name, setName] = useState(existing?.name ?? `${placeLabels[input.place]} ${input.targetMinutes}분 행사 플랜`);
   const [saveError, setSaveError] = useState("");
-  const [persistedCue, setPersistedCue] = useState<SavedCueSheet | null>(null);
-  const savedId = persistedCue && persistedCue.games === cue && persistedCue.name === name.trim() ? persistedCue.id : null;
+  const [persistedCue, setPersistedCue] = useState<SavedCueSheet | null>(existing ?? null);
+  const savedId = savedInput === input && (persistedCue?.scheduledFor ?? "") === date && persistedCue && persistedCue.games === cue && persistedCue.name === name.trim() ? persistedCue.id : null;
   const [saveMessage, setSaveMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [swapIndex, setSwapIndex] = useState<number | null>(null);
@@ -125,32 +134,20 @@ export default function EditableCue({ games, initialCue, input }: EditableCuePro
   }
 
   async function save() {
-    if (!cue.length || !name.trim()) return;
+    if (!valid || !cue.length || !name.trim()) return;
     setSaving(true);
     setSaveMessage("");
     setSaveError("");
     try {
-      const saved = persistedCue
-        ? updateCueSheet({ ...persistedCue, ...input, name: name.trim(), games: cue })
-        : saveCueSheet({ ...input, name: name.trim(), games: cue });
-      const cloud = isSupabaseConfigured()
-        ? await saveCueSheetToCloud(saved).catch(() => ({ status: "failed" as const }))
-        : { status: "local" as const };
-      const persisted = cloud.status === "synced"
-        ? { ...saved, cloudRevision: cloud.revision }
-        : saved;
-      if (cloud.status === "synced") cacheCueSheet(persisted);
-      setCue((current) => current === cue ? persisted.games : current);
-      setPersistedCue(persisted);
-      setSaveMessage(
-        cloud.status === "local" ? "이 브라우저에만 저장했어요." : cloud.status === "synced"
-          ? "이 기기와 로그인한 계정에 저장했어요."
-          : cloud.status === "signed-out"
-            ? "이 기기에 저장했어요. 계정 저장은 로그인 후 이용할 수 있어요."
-            : "이 기기에는 저장했어요. 계정 저장은 잠시 후 다시 시도해주세요.",
-      );
-    } catch {
-      setSaveError("기기에 저장하지 못했어요. 브라우저 저장 권한과 여유 공간을 확인해주세요.");
+      const fields = { ...input, name:name.trim(), scheduledFor:date, games:cue };
+      const candidate = persistedCue ? prepareUpdate({...persistedCue,...fields}) : prepareCueSheet(fields);
+      const {saved,message} = await persistPlan(candidate,isSupabaseConfigured());
+      setCue(current => current === cue ? saved.games : current);
+      setPersistedCue(saved);
+      setSavedInput(input);
+      setSaveMessage(message);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "저장하지 못했어요. 연결과 저장 공간을 확인해 주세요.");
     } finally {
       setSaving(false);
     }
@@ -159,14 +156,35 @@ export default function EditableCue({ games, initialCue, input }: EditableCuePro
   return (
     <>
       <section className={styles.intro}>
-        <p>YOUR EVENT PLAN</p>
-        <h1>게임을 고르고 순서를 다듬어<br />행사를 준비하세요.</h1>
+        <h1>{existing ? "행사 편집" : "행사 플랜"}</h1>
         <div className={styles.conditions}>
           <span>📍 {placeLabels[input.place]}</span><span>👥 {input.people}명</span><span>{eventModeLabel(input)}</span>
         </div>
         {input.teams?.length && <div className={styles.teamList}><span>조 이름</span>{input.teams.map((team) => <b key={team.id}>{team.name}</b>)}</div>}
       </section>
 
+      <details className={styles.settings} open={!!existing}>
+        <summary>행사 정보와 일정</summary>
+        <div>
+          <label>행사 이름<input maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label>
+          <label>행사 날짜 · 선택<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label>
+          <label>참여 인원<input type="number" min={1} max={10000} value={input.people||""} onChange={e=>setInput({...input,people:Number(e.target.value)})}/></label>
+          <label>목표 시간(분)<input type="number" min={1} max={1440} value={input.targetMinutes||""} onChange={e=>setInput({...input,targetMinutes:Number(e.target.value)})}/></label>
+          <label>장소<select value={input.place} onChange={e=>setInput({...input,place:e.target.value as RecommendationInput["place"]})}>{places.map(p=><option key={p} value={p}>{placeLabels[p]}</option>)}</select></label>
+          <label>진행 방식<select value={input.mode} onChange={e=>{
+            const mode=e.target.value as RecommendationInput["mode"];
+            setInput({...input,mode,teams:mode==="personal"?undefined:input.teams});
+            if(mode!=="both")setCue(cue.map(g=>({...g,playMode:playModeFor(g,mode)})));
+          }}><option value="team">팀전</option><option value="personal">개인전</option><option value="both">혼합</option></select></label>
+          {input.mode!=="personal" && <>
+            <label>조 수<select value={input.teams?.length||2} onChange={e=>setInput({...input,teams:Array.from({length:Number(e.target.value)},(_,i)=>input.teams?.[i]??{id:"team-"+(i+1),name:i+1+"조"})})}>
+              {Array.from({length:12},(_,i)=><option key={i} value={i+1}>{i+1}조</option>)}
+            </select></label>
+            {Array.from({length:input.teams?.length||2},(_,i)=><label key={i}>{i+1}조 이름<input maxLength={20} value={input.teams?.[i]?.name??i+1+"조"} onChange={e=>setInput({...input,teams:Array.from({length:input.teams?.length||2},(_,j)=>({id:input.teams?.[j]?.id??"team-"+(j+1),name:j===i?e.target.value:input.teams?.[j]?.name??j+1+"조"}))})}/></label>)}
+          </>}
+        </div>
+        {!valid && <p role="alert">인원은 1~10,000명, 목표 시간은 1~1,440분으로 설정하고 조 이름을 채워 주세요.</p>}
+      </details>
       <section className={styles.summary}>
         <div><span>현재 진행 시간</span><strong>{total}분</strong></div>
         <div><span>목표 시간</span><strong>{input.targetMinutes}분</strong></div>
@@ -184,7 +202,7 @@ export default function EditableCue({ games, initialCue, input }: EditableCuePro
         <section className={styles.list}>
           <div className={styles.reorderGuide}>
             <span className={styles.reorderIcon} aria-hidden="true">⠿</span>
-            <div><strong>게임 순서 바꾸기</strong><span>분위기 정렬 후에도 카드 왼쪽 손잡이로 원하는 위치에 직접 놓을 수 있어요.</span></div>
+            <div><strong>게임 순서 바꾸기</strong><span>왼쪽 화살표로 순서를 바꾸거나 손잡이를 끌어 옮기세요.</span></div>
             <span className={styles.reorderHint} aria-hidden="true">드래그 ↓</span>
           </div>
           {cue.map((game, index) => (
@@ -200,11 +218,15 @@ export default function EditableCue({ games, initialCue, input }: EditableCuePro
                 <button className={styles.dragHandle} type="button" draggable aria-label={`${game.name} 순서 변경. 이 손잡이를 끌어 이동하세요.`} onDragStart={(event) => handleDragStart(event, index)} onDragEnd={() => { setDraggedIndex(null); setDropIndex(null); }}>
                   <span aria-hidden="true">⠿</span><em>순서 변경</em>
                 </button>
+                <div className={styles.move}>
+                  <button disabled={index === 0} aria-label={`${game.name} 위로`} onClick={() => moveGame(index,index-1)}>↑</button>
+                  <button disabled={index === cue.length - 1} aria-label={`${game.name} 아래로`} onClick={() => moveGame(index,index+1)}>↓</button>
+                </div>
               </div>
               <div className={styles.gameBody}>
                 <div className={styles.gameTitle}><span>{phaseLabels[game.phase]}</span><em className={game.playMode === "team" ? styles.teamBadge : styles.personalBadge}>{game.playMode === "team" ? "🏆 팀전" : "🙋 개인전"}</em>{game.source === "custom" && <b>내 게임</b>}</div>
                 <h2>{game.name}</h2>
-                <p>{game.reason}</p>
+                <p>{fitsCurrentConditions(game,input) ? game.reason : "현재 인원·장소·진행 방식과 맞지 않아요. 교체하거나 조건을 확인해 주세요."}</p>
                 <div className={styles.script}><strong>진행 한마디</strong>{game.hostScript}</div>
                 {game.mode === "both" && <div className={styles.playModeControl} aria-label={`${game.name} 진행 방식`}><span>이 게임은</span><button className={game.playMode === "team" ? styles.playModeActive : ""} type="button" onClick={() => changePlayMode(index, "team")}>팀전으로</button><button className={game.playMode === "personal" ? styles.playModeActive : ""} type="button" onClick={() => changePlayMode(index, "personal")}>개인전으로</button><span>진행</span></div>}
               </div>
@@ -257,10 +279,10 @@ export default function EditableCue({ games, initialCue, input }: EditableCuePro
       </div>, document.body)}
 
       <section className={styles.savePanel}>
-        <div><label htmlFor="cue-name">행사 플랜 이름</label><input id="cue-name" value={name} onChange={(event) => { setName(event.target.value); }} /></div>
-        <button onClick={save} disabled={!cue.length || !name.trim() || Boolean(savedId) || saving}>{savedId ? "저장 완료" : saving ? "저장 중…" : "행사 플랜 저장"}</button>
+        <div><label htmlFor="cue-name">행사 플랜 이름</label><input maxLength={100} id="cue-name" value={name} onChange={(event) => { setName(event.target.value); }} /></div>
+        <button onClick={save} disabled={!valid || !cue.length || !name.trim() || Boolean(savedId) || saving}>{savedId ? "저장 완료" : saving ? "저장 중…" : existing ? "변경사항 저장" : "행사 플랜 저장"}</button>
         {saveError && <p role="alert">{saveError}</p>}
-        {savedId && <p className={styles.savedMessage}>{saveMessage} <Link href={`/play/${savedId}`}>지금 진행 시작 →</Link></p>}
+        {savedId && <p className={styles.savedMessage}>{saveMessage} <Link href={`/cuesheets/${savedId}`}>행사 열기</Link>　<Link href={`/play/${savedId}`}>지금 진행 시작 →</Link></p>}
       </section>
 
       <section className={styles.actions}>

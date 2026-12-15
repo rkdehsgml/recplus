@@ -74,7 +74,6 @@ export default function ConfirmDialog({
   return createPortal(
     <div className={styles.backdrop} onMouseDown={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
       <section aria-describedby={descriptionId} aria-labelledby={titleId} aria-modal="true" className={styles.dialog} ref={dialogRef} role="alertdialog">
-        <p className={styles.eyebrow}>DELETE PLAN</p>
         <h2 id={titleId}>{title}</h2>
         <p className={styles.description} id={descriptionId}>{description}</p>
         <div className={styles.actions}>

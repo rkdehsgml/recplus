@@ -7,6 +7,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseBrowserClient } from "./supabase/client";
 
 export function useItemPacks() {
+  const [loaded,setLoaded] = useState(false);
   const [packs, setPacks] = useState<ItemPacksByGame>({});
 
   useEffect(() => {
@@ -14,6 +15,7 @@ export function useItemPacks() {
     if (!isSupabaseConfigured()) {
       const localFrame = window.requestAnimationFrame(() => {
         setPacks(loadItemPacks());
+        setLoaded(true);
       });
       return () => window.cancelAnimationFrame(localFrame);
     }
@@ -22,7 +24,8 @@ export function useItemPacks() {
     async function sync() {
       const local = loadItemPacks();
       if (active) setPacks(local);
-      const merged = await syncItemPacksForCurrentUser();
+      const merged = await syncItemPacksForCurrentUser().catch(()=>local);
+      if(active) setLoaded(true);
       if (active) setPacks(merged);
     }
 
@@ -34,5 +37,5 @@ export function useItemPacks() {
     };
   }, []);
 
-  return { packs, setPacks };
+  return { packs, setPacks, loaded };
 }

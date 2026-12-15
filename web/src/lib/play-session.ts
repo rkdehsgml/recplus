@@ -11,11 +11,14 @@ export type PersonalScore = {
 };
 
 export type PlaySession = {
+  runKey?: string;
+  snapshot?: import("./cuesheets").SavedCueSheet;
   currentIndex: number;
   secondsLeft: number;
   promptIndex: number;
   scores: number[];
   personalScores?: PersonalScore[];
+  drawnPlayerIds?: string[];
   gameProgress: GameProgress[];
   itemOrders?: ItemOrderByGame;
   updatedAt: string;

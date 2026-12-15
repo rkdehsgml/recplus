@@ -70,7 +70,7 @@ export function replaceGame(cue: RecommendedGame[], index: number, game: GameDef
   });
 }
 
-export function recommendGames(allGames: GameDefinition[], input: RecommendationInput): RecommendedGame[] {
+export function recommendGames(allGames: GameDefinition[], input: RecommendationInput, preferredId?: string): RecommendedGame[] {
   const available = allGames.filter((game) => fitsCurrentConditions(game, input));
   const selected: GameDefinition[] = [];
 
@@ -78,7 +78,7 @@ export function recommendGames(allGames: GameDefinition[], input: Recommendation
     const target = input.targetMinutes * phaseRatios[phase];
     const candidates = available
       .filter((game) => game.phase === phase)
-      .sort((a, b) => Number(b.source === "custom") - Number(a.source === "custom") || a.energy - b.energy);
+      .sort((a, b) => Number(b.id === preferredId) - Number(a.id === preferredId) || Number(b.source === "custom") - Number(a.source === "custom") || a.energy - b.energy);
 
     let phaseMinutes = 0;
     for (const game of candidates) {
@@ -102,7 +102,7 @@ export function recommendGames(allGames: GameDefinition[], input: Recommendation
 
   const result = selected
     .sort((a, b) => phaseOrder.indexOf(a.phase) - phaseOrder.indexOf(b.phase) || a.energy - b.energy)
-    .map((game) => ({ ...game, allocatedDuration: game.duration, reason: reasonFor(game, input), playMode: playModeFor(game, input.mode) }));
+    .map((game) => ({ ...game, allocatedDuration: game.duration, reason: game.id === preferredId ? "라이브러리에서 직접 고른 게임이에요." : reasonFor(game, input), playMode: playModeFor(game, input.mode) }));
 
   let total = result.reduce((sum, game) => sum + game.allocatedDuration, 0);
   while (total > input.targetMinutes) {
