@@ -1,5 +1,6 @@
 "use client";
 
+import Choices from "@/app/admin/choices";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -60,21 +61,13 @@ export default function GuideEditor({ game, games, initial, revision, unavailabl
     <main className={s.page}>
       <Link href="/admin">‹ 관리자</Link>
       <h1>게임 가이드</h1>
-      <select
-        aria-label="게임 선택"
+      <Choices searchable label="게임 선택"
         value={game.id}
         disabled={busy}
-        onChange={(e) => {
+        change={id => {
           if (!dirty || window.confirm("저장하지 않은 변경사항을 버리고 이동할까요?"))
-            router.push("/admin/guides?game=" + encodeURIComponent(e.target.value));
-        }}
-      >
-        {games.map((g) => (
-          <option key={g.id} value={g.id}>
-            {g.name}
-          </option>
-        ))}
-      </select>
+            router.push("/admin/guides?game=" + encodeURIComponent(id));
+        }} options={games.map(g => ({value:g.id,label:g.name}))} />
       <nav>
         <Link href={`/admin/games/${key}/edit`}>기본 정보</Link>
         <b>가이드와 기록</b>

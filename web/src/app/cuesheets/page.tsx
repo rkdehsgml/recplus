@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { cacheCueSheet, guestPlans, type SavedCueSheet } from "@/lib/cuesheets";
+import { guestPlans, type SavedCueSheet } from "@/lib/cuesheets";
 import {
-  deleteCueSheetFromCloud,
+  archivePlan,
+  deleteArchivedPlan,
   restorePlan,
   loadCloudCueSheets,
   mergeCueSheets,
@@ -98,27 +99,23 @@ export default function CueSheetsPage() {
   }, []);
 
   async function remove() {
-    if (!deleteTarget) return;
+    if (!deleteTarget || deleting) return;
     setDeleting(true);
     setDeleteError("");
-    const cloud =
-      isSupabaseConfigured() && deleteTarget.cloudRevision !== undefined
-        ? await deleteCueSheetFromCloud(deleteTarget)
-        : null;
-    if (cloud === "failed" || cloud === "signed-out") {
-      setDeleteError("계정에 저장된 행사 플랜을 보관하지 못했어요. 잠시 후 다시 시도해주세요.");
+    try {
+      if (deleteTarget.archivedAt) {
+        await deleteArchivedPlan(deleteTarget);
+        setCueSheets(cues => cues.filter(cue => cue.id !== deleteTarget.id));
+      } else {
+        const archived = await archivePlan(deleteTarget);
+        setCueSheets(cues => cues.map(cue => cue.id === archived.id ? archived : cue));
+      }
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "작업 결과를 확인하지 못했어요. 새로고침해 주세요.");
+    } finally {
       setDeleting(false);
-      return;
+      setDeleteTarget(null);
     }
-    const archived = {
-      ...deleteTarget,
-      archivedAt: new Date().toISOString(),
-      cloudRevision: deleteTarget.cloudRevision === undefined ? undefined : deleteTarget.cloudRevision + 1,
-    };
-    cacheCueSheet(archived);
-    setCueSheets((cues) => cues.map((c) => (c.id === archived.id ? archived : c)));
-    setDeleting(false);
-    setDeleteTarget(null);
   }
 
   async function restore(cue: SavedCueSheet) {
@@ -189,7 +186,7 @@ export default function CueSheetsPage() {
                   {cue.scheduledFor?.replaceAll("-", ". ") || "일정 미정"} · {placeLabels[cue.place]}
                 </span>
                 {!cue.archivedAt && (
-                  <button onClick={() => setDeleteTarget(cue)} type="button">
+                  <button disabled={deleting} onClick={() => setDeleteTarget(cue)} type="button">
                     보관
                   </button>
                 )}
@@ -202,9 +199,10 @@ export default function CueSheetsPage() {
                 {cue.people}명　·　{cue.games.length}게임　·　{totalMinutes(cue)}분
               </p>
               {cue.archivedAt ? (
-                <button className={styles.restore} disabled={deleting} onClick={() => void restore(cue)}>
-                  복원하기
-                </button>
+                <div className={styles.archivedActions}>
+                  <button className={styles.restore} disabled={deleting} onClick={() => void restore(cue)}>복원하기</button>
+                  <button className={styles.purge} disabled={deleting} onClick={() => setDeleteTarget(cue)}>영구 삭제</button>
+                </div>
               ) : (
                 <div className={styles.links}>
                   <Link href={`/cuesheets/${cue.id}`}>행사 열기</Link>
@@ -235,9 +233,11 @@ export default function CueSheetsPage() {
       )}
       <ConfirmDialog
         cancelLabel="유지하기"
-        confirmLabel="보관하기"
+        confirmLabel={deleteTarget?.archivedAt ? "영구 삭제" : "보관하기"}
         description={
-          deleteTarget
+          deleteTarget?.archivedAt
+            ? `“${deleteTarget.name}” 행사와 선택 문항 목록, 진행 상태, 메모와 후기가 함께 삭제됩니다. 복원할 수 없어요. 원본 게임과 문항은 유지됩니다.`
+            : deleteTarget
             ? `“${deleteTarget.name}” 행사 플랜을 목록에서 보관합니다. 이미 남긴 진행 기록은 삭제하지 않아요.`
             : ""
         }
@@ -247,7 +247,7 @@ export default function CueSheetsPage() {
         }}
         onConfirm={() => void remove()}
         open={Boolean(deleteTarget)}
-        title="행사 플랜을 보관할까요?"
+        title={deleteTarget?.archivedAt ? "행사를 영구 삭제할까요?" : "행사 플랜을 보관할까요?"}
       />
     </main>
   );

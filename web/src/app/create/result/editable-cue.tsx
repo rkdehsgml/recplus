@@ -1,5 +1,9 @@
 "use client";
 
+import QuestionPicker from "@/app/ui/question-picker";
+import { currentItemsFor } from "@/lib/item-packs";
+import { useItemPacks } from "@/lib/use-item-packs";
+import { selectedQuestions } from "@/lib/question-selection";
 import Link from "next/link";
 import { useMemo, useState, type DragEvent } from "react";
 import { createPortal } from "react-dom";
@@ -34,6 +38,9 @@ export default function EditableCue({ games, initialCue, input: original, existi
     && input.targetMinutes >= 1 && input.targetMinutes <= 1440 && Number.isInteger(input.targetMinutes)
     && (input.mode === "personal" || !input.teams?.some(t => !t.name.trim()));
   const [cue, setCue] = useState(initialCue);
+  const {packs,loaded} = useItemPacks();
+  const [editing,setEditing] = useState<number | null>(null);
+  const pools = useMemo(() => cue.map(game => currentItemsFor(game,packs,games)),[cue,packs,games]);
   const [name, setName] = useState(existing?.name ?? `${placeLabels[input.place]} ${input.targetMinutes}분 행사 플랜`);
   const [saveError, setSaveError] = useState("");
   const [persistedCue, setPersistedCue] = useState<SavedCueSheet | null>(existing ?? null);
@@ -228,6 +235,11 @@ export default function EditableCue({ games, initialCue, input: original, existi
                 <h2>{game.name}</h2>
                 <p>{fitsCurrentConditions(game,input) ? game.reason : "현재 인원·장소·진행 방식과 맞지 않아요. 교체하거나 조건을 확인해 주세요."}</p>
                 <div className={styles.script}><strong>진행 한마디</strong>{game.hostScript}</div>
+                {loaded && (pools[index].length > 0 || game.selectedItemIds) && <div className={styles.questionControl}>
+                  <button type="button" disabled={saving} onClick={() => setEditing(index)}>문항 선택</button>
+                  <span>{game.selectedItemIds ? selectedQuestions(pools[index],game.selectedItemIds).length + " / " + pools[index].length + "개 선택" : "전체 " + pools[index].length + "개 사용"}</span>
+                  {game.selectedItemIds && selectedQuestions(pools[index],game.selectedItemIds).length < game.selectedItemIds.length && <small>일부 문항을 찾을 수 없어요. 다시 선택해주세요.</small>}
+                </div>}
                 {game.mode === "both" && <div className={styles.playModeControl} aria-label={`${game.name} 진행 방식`}><span>이 게임은</span><button className={game.playMode === "team" ? styles.playModeActive : ""} type="button" onClick={() => changePlayMode(index, "team")}>팀전으로</button><button className={game.playMode === "personal" ? styles.playModeActive : ""} type="button" onClick={() => changePlayMode(index, "personal")}>개인전으로</button><span>진행</span></div>}
               </div>
               <div className={styles.gameControls} aria-label={`${game.name} 편집`}>
@@ -252,6 +264,12 @@ export default function EditableCue({ games, initialCue, input: original, existi
         <button type="button" onClick={() => openPicker(null)}>＋ 게임 추가</button>
       </section>}
 
+      {editing !== null && cue[editing] && <QuestionPicker name={cue[editing].name} items={pools[editing]} ids={cue[editing].selectedItemIds}
+        close={() => setEditing(null)} apply={selectedItemIds => {
+          setCue(current => current.map((game,i) => i === editing ? {...game,selectedItemIds} : game));
+          setSaveMessage("");
+          setEditing(null);
+        }} />}
       {pickerOpen && createPortal(<div className={styles.modalBackdrop} role="presentation" onKeyDown={(event) => { if (event.key === "Escape") setPickerOpen(false); }} onMouseDown={() => setPickerOpen(false)}>
         <section className={styles.gameModal} role="dialog" aria-modal="true" aria-label={slot ? "게임 교체" : "라이브러리에서 게임 추가"} onMouseDown={(event) => event.stopPropagation()}>
           <div className={styles.modalHead}>

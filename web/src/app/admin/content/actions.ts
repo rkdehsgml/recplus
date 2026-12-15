@@ -14,9 +14,9 @@ export type Change =
 const conflict = "게임 내용이 변경됐어요. 새로고침 후 다시 확인해 주세요.";
 const failed = "저장하지 못했어요. 연결과 관리자 권한을 확인해 주세요.";
 
-export async function changeContent(gameId: string, revision: number, change: Change) {
+export async function changeContent(owner: string, gameId: string, revision: number, change: Change) {
   const client = await getAdminClient();
-  if (!client) return "관리자 권한이 필요합니다.";
+  if (!client || (await client.auth.getUser()).data.user?.id !== owner) return "작성한 관리자 계정으로 로그인해주세요.";
   if (!gameId || typeof gameId !== "string" || !change || typeof change !== "object") return failed;
 
   const { data: game } = await client.from("games").select("revision")

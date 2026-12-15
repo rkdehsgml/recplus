@@ -8,6 +8,8 @@ import styles from "./page.module.css";
 export default async function ContentPage({ searchParams }: PageProps<"/admin/content">) {
   const client = await getAdminClient();
   if (!client) redirect("/");
+  const {data:{user}} = await client.auth.getUser();
+  if (!user) redirect("/");
   const { game } = await searchParams;
   const games = await officialGames(client);
   const selected = game ? games?.find(entry => entry.id === game) : games?.[0];
@@ -21,5 +23,5 @@ export default async function ContentPage({ searchParams }: PageProps<"/admin/co
       </Link>
     </main>;
   }
-  return <ContentManager key={selected.id} games={games} game={selected} {...content} />;
+  return <ContentManager owner={user.id} key={user.id + ":" + selected.id} games={games} game={selected} {...content} />;
 }

@@ -153,6 +153,7 @@ export default function EventDetail({ id, tab }: { id: string; tab: string }) {
               <div>
                 <small>
                   {i + 1}번째 · {g.playMode === "team" ? "팀전" : "개인전"}
+                  {g.selectedItemIds && " · " + g.selectedItemIds.length + "문항 선택"}
                 </small>
                 <strong>{g.name}</strong>
               </div>

@@ -38,5 +38,8 @@ export default function PwaRuntime() {
 
   if (online) return null;
 
+  if (location.pathname.startsWith("/admin") || location.pathname === "/offline/game") {
+    return <p className="networkNotice" role="status">오프라인 · 신규 등록은 재연결 후 자동 전송됩니다. 빠른 편집과 개별 문항 초안은 연결 후 직접 저장하세요.</p>;
+  }
   return <p className="networkNotice" role="status">오프라인 모드예요. 이전에 열어둔 행사와 저장된 진행 기록은 계속 사용할 수 있어요.</p>;
 }

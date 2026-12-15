@@ -46,3 +46,9 @@
 .filters [aria-pressed=true] { background:#202124; color:white; }
 .restore { color:#0064be; background:#e8f3ff; margin-top:16px; }
 @media(max-width:530px){ .filters {gap:4px;} .filters button {font-size:13px;padding:10px 9px;} }
+
+.archivedActions {display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+.archivedActions .restore {margin:0}
+.purge {color:#ad2536;background:#fff0f2;border-radius:24px;font-weight:650;font-size:14px;padding:11px 16px;cursor:pointer}
+.purge:hover {background:#ffdee3}
+.archivedActions button:disabled {opacity:.55;cursor:wait}

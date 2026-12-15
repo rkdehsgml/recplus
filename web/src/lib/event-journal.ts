@@ -16,6 +16,13 @@ export type JournalEntry = { deviceOnly?: boolean; key: string; revision: number
 export type Journal = { entries: JournalEntry[]; local: boolean };
 const prefix = (cue: SavedCueSheet) => `recplus.notes.v1.${cue.ownerId ?? "guest"}.${cue.id}.`;
 
+export function clearDeviceJournal(cue: SavedCueSheet) {
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const key = localStorage.key(i);
+    if (key?.startsWith(prefix(cue))) localStorage.removeItem(key);
+  }
+}
+
 function fromDevice(cue: SavedCueSheet) {
   const entries: JournalEntry[] = [];
   for (let i = 0; i < localStorage.length; i++) {
