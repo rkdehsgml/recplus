@@ -25,6 +25,7 @@ import {
   type GameProgress,
   type PersonalScore,
 } from "@/lib/play-session";
+import { MediaFile, useItemMedia } from "@/app/ui/item-media";
 import Audience from "./audience";
 import { publicPrompt } from "@/lib/audience";
 import styles from "./page.module.css";
@@ -247,6 +248,7 @@ export default function PlayContent({ id }: { id: string }) {
     setRunning(false);
     setPromptIndex(0);
     setAnswerVisible(false);
+    setHintFor("");
   }
 
   function updateCurrentGameProgress(progress: GameProgress) {
@@ -302,6 +304,7 @@ export default function PlayContent({ id }: { id: string }) {
     setPromptIndex(0);
     setItemOrders(createItemOrders(currentCue.games));
     setAnswerVisible(false);
+    setHintFor("");
     setScores(teamScoresForSession(undefined, teamNamesForCue(currentCue).length));
     setPersonalScores(createPersonalScores(currentCue.people));
     setDrawnPlayerIds([]);
@@ -347,12 +350,21 @@ export default function PlayContent({ id }: { id: string }) {
     if (orderedItems.length < 2) return;
     setPromptIndex((index) => (index + 1) % orderedItems.length);
     setAnswerVisible(false);
+    setHintFor("");
   }
+
+  const item = orderedItems[promptIndex];
+  const media = useItemMedia(game?.source === "official" ? item?.id : undefined);
+  const [hintFor, setHintFor] = useState("");
+  const hintVisible = Boolean(item && hintFor === item.id);
+  const stage = answerVisible ? "answer" : hintVisible ? "hint" : "question";
+  const files = media?.rows.filter(row => row.stage === stage) ?? [];
+  const hasHint = media?.rows.some(row => row.stage === "hint");
+  const hasAnswer = media?.rows.some(row => row.stage === "answer");
 
   if (currentCue === undefined) return <main className={styles.state}>진행 화면을 준비하고 있어요…</main>;
   if (!currentCue || !game) return <main className={styles.state}><h1>큐시트를 찾지 못했어요.</h1><p>이 기기에 저장한 행사인지, 로그인한 계정의 행사인지 확인해주세요.</p><Link href="/cuesheets">저장한 큐시트 보기</Link></main>;
 
-  const item = orderedItems[promptIndex];
   const lastWinner = personalScores.find(player => player.id === drawnPlayerIds.at(-1));
   const winnerName = lastWinner && (lastWinner.name.trim() || `참가자 ${playerNumber(lastWinner)}`);
   const drawn = new Set(drawnPlayerIds);
@@ -389,6 +401,7 @@ export default function PlayContent({ id }: { id: string }) {
         position={`${currentIndex + 1} / ${currentCue.games.length}`}
         time={formatTime(secondsLeft)}
         prompt={publicPrompt(item)}
+        images={publicPrompt(item) && !answerVisible ? files.filter(row => row.kind === "image") : []}
         scores={game.playMode === "team"
           ? teamNames.map((name, index) => ({ name, score: teamScores[index] }))
           : leadingPlayers.map(({ name, score }) => ({ name, score }))}
@@ -424,8 +437,12 @@ export default function PlayContent({ id }: { id: string }) {
           <span>{item.kind === "host-only" ? "MC 전용 제시어" : item.kind === "quiz" ? "문제 카드" : "질문 카드"}</span>
           {item.kind === "host-only" && <p className={styles.hostOnly}>참가자에게 보이지 않게 진행자만 확인하세요.</p>}
           <strong>{item.prompt}</strong>
-          {item.kind === "quiz" && item.answer && (answerVisible
-            ? <p className={styles.answer}>정답 <b>{item.answer}</b></p>
+          {media?.failed && <small>미디어 연결을 확인할 수 없어요.</small>}
+          {!finishing && files.map(file => <MediaFile key={item.id + stage + file.object_path} media={file} />)}
+          {hasHint && !answerVisible && <button onClick={() => setHintFor(hintVisible ? "" : item.id)}>{hintVisible ? "문제로 돌아가기" : "힌트 보기"}</button>}
+          {((item.kind === "quiz" && item.answer) || hasAnswer) && (answerVisible
+            ? <>{item.answer && <p className={styles.answer}>정답 <b>{item.answer}</b></p>}
+              <button onClick={() => setAnswerVisible(false)}>정답 닫기</button></>
             : <button className={styles.revealAnswer} onClick={() => setAnswerVisible(true)}>정답 확인</button>)}
           {orderedItems.length > 1 && <button onClick={nextItem}>다음 카드 →</button>}
         </article>}

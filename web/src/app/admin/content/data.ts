@@ -17,7 +17,7 @@ export async function officialGames(client: Client) {
   while (true) {
     const result = await client.from("games")
       .select("id, name, revision, moderation_status, archetype, game_items(count)")
-      .eq("source", "official").order("id").range(games.length, games.length + 499);
+      .eq("source", "official").is("trashed_at", null).order("id").range(games.length, games.length + 499);
     if (result.error) return null;
     for (const { game_items, ...game } of result.data) {
       games.push({ ...game, count: game_items[0].count });

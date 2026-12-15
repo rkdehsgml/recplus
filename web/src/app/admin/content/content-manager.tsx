@@ -10,7 +10,7 @@ import type { ManagedGame } from "./data";
 import styles from "./page.module.css";
 
 type Props = { games: ManagedGame[]; game: ManagedGame; items: Item[]; hasMetadata: boolean };
-type Panel = "edit" | "import" | "delete" | "preview";
+type Panel = "classify" | "edit" | "import" | "delete" | "preview";
 const pageSize = 20;
 const labels = { published: "공개 중", draft: "개발 중", archived: "보관됨" };
 
@@ -112,7 +112,7 @@ export default function ContentManager({ games, game, items, hasMetadata }: Prop
   }
 
   const published = game.moderation_status === "published";
-  const title = panel === "import" ? "문항 가져오기" : panel === "preview" ? "문항 미리보기"
+  const title = panel === "classify" ? "문항 일괄 분류" : panel === "import" ? "문항 가져오기" : panel === "preview" ? "문항 미리보기"
     : panel === "delete" ? "이 문항을 삭제할까요?" : target ? "문항 수정" : "문항 추가";
   const gameLabel = (g: ManagedGame) => `${g.name} · ${g.count}개`;
   const gameUrl = (id: string) => `/admin/content?game=${encodeURIComponent(id)}`;
@@ -138,6 +138,7 @@ export default function ContentManager({ games, game, items, hasMetadata }: Prop
           <div><small>{labels[game.moderation_status as keyof typeof labels] ?? game.moderation_status} · 문항 {items.length}개 / 목표 {itemTargetFor({ id: game.id, source: "official" })}개</small>
             <h2>{game.name}</h2></div>
           <div className={styles.actions}>
+            <Link href={`/admin/media?game=${encodeURIComponent(game.id)}`}>미디어 연결</Link>
             <Link href={`/admin/guides?game=${encodeURIComponent(game.id)}`}>가이드와 방송 기록</Link>
             <button disabled={pending} onClick={() => open("import")}>가져오기</button>
             <button disabled={pending} className={styles.primary} onClick={() => open("edit")}>＋ 문항 추가</button>
@@ -158,6 +159,7 @@ export default function ContentManager({ games, game, items, hasMetadata }: Prop
         </div>
         <div className={styles.results}>
           <span>검색 결과 {filtered.length}개</span>
+          {hasMetadata && filtered.length > 0 && <button disabled={pending} onClick={() => open("classify")}>현재 페이지 일괄 분류</button>}
           <span>내보내기 <button disabled={!filtered.length} onClick={() => download("csv")}>CSV</button>
             <button disabled={!filtered.length} onClick={() => download("json")}>JSON</button></span>
         </div>
@@ -183,6 +185,19 @@ export default function ContentManager({ games, game, items, hasMetadata }: Prop
       <header><h2 id="content-title">{title}</h2><button aria-label="닫기" disabled={pending} onClick={() => dialog.current?.close()}>×</button></header>
       <p>{game.name}{panel !== "preview" && published && " · 저장하면 공개 게임에 바로 반영됩니다."}</p>
       <fieldset disabled={pending}>
+        {panel === "classify" && <form onSubmit={event => {
+          event.preventDefault();
+          const ids = filtered.slice(current * pageSize, (current + 1) * pageSize).map(item => item.id);
+          save({ type: "classify", ids, category: draft.category, difficulty: draft.difficulty }, `${ids.length}개 문항을 분류했어요.`);
+        }}>
+          <p>현재 페이지 {Math.min(pageSize, filtered.length - current * pageSize)}개에 적용합니다. 비워 둔 항목은 유지됩니다.</p>
+          <label>주제<input maxLength={60} value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value })} /></label>
+          <label>난이도<select value={draft.difficulty} onChange={e => setDraft({ ...draft, difficulty: e.target.value as Draft["difficulty"] })}>
+            <option value="">유지</option>
+            {Object.entries(levels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select></label>
+          <button className={styles.primary} disabled={!draft.category.trim() && !draft.difficulty}>일괄 적용</button>
+        </form>}
         {panel === "edit" && <form onSubmit={e => {
           e.preventDefault();
           save(target ? { type: "edit", id: target.id, row: draft } : { type: "insert", rows: [draft] }, target ? "문항을 수정했어요." : "문항을 추가했어요.");

@@ -1,18 +1,20 @@
 "use client";
 
 import { itemTargetFor } from "@/data/item-targets";
+import QueueStatus from "./queue-status";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getAdminAccess, type AdminAccess } from "@/lib/admin-access";
+import { editorAccess } from "@/lib/admin-queue";
+import { type AdminAccess } from "@/lib/admin-access";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./page.module.css";
 
 type GameStatus = "archived" | "draft" | "pending_review" | "published" | "rejected";
-type DashboardFilter = "all" | GameStatus;
-type ManagedGame = { id: string; itemCount: number; moderation_status: GameStatus; name: string; reviewed_at: string | null; source: "official" | "user"; submitted_at: string | null; updated_at: string; visibility: "private" | "public" | "unlisted" };
+type DashboardFilter = "trash" | "all" | GameStatus;
+type ManagedGame = { trashed_at: string | null; id: string; itemCount: number; moderation_status: GameStatus; name: string; reviewed_at: string | null; source: "official" | "user"; submitted_at: string | null; updated_at: string; visibility: "private" | "public" | "unlisted" };
 
 const statusLabel: Record<GameStatus, string> = { archived: "보관됨", draft: "개발 중", pending_review: "검수 대기", published: "공개 중", rejected: "검토 보류" };
-const filters: DashboardFilter[] = ["all", "published", "draft", "pending_review", "rejected", "archived"];
+const filters: DashboardFilter[] = ["all", "published", "draft", "pending_review", "rejected", "archived", "trash"];
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("ko-KR", { month: "short", day: "numeric" }).format(new Date(value));
@@ -24,7 +26,8 @@ function sourceLabel(game: ManagedGame) {
 
 export default function AdminContent() {
   const [access, setAccess] = useState<AdminAccess | null>(null);
-  const [games, setGames] = useState<ManagedGame[]>([]);
+  const [query, setQuery] = useState("");
+  const [allGames, setGames] = useState<ManagedGame[]>([]);
   const [loadingGames, setLoadingGames] = useState(false);
   const [notice, setNotice] = useState("");
   const [recent, setRecent] = useState(false);
@@ -32,14 +35,13 @@ export default function AdminContent() {
 
   const loadGames = useCallback(async () => {
     setLoadingGames(true);
-    setNotice("");
     try {
       const supabase = createSupabaseBrowserClient();
       const { data, error } = await supabase.from("games")
-        .select("id, name, source, visibility, moderation_status, updated_at, submitted_at, reviewed_at, game_items(count)")
+        .select("trashed_at, id, name, source, visibility, moderation_status, updated_at, submitted_at, reviewed_at, game_items(count)")
         .order("updated_at", { ascending: false });
       if (error) {
-        setNotice("게임과 문항 수를 불러오지 못했어요. 관리자 권한을 확인해주세요.");
+        setNotice(error.code === "42703" ? "관리자 DB 업데이트가 필요합니다." : "게임과 문항 수를 불러오지 못했어요. 관리자 권한을 확인해주세요.");
         return;
       }
       setGames(data.map(({ game_items, ...game }) => ({ ...game, itemCount: game_items[0].count })));
@@ -52,12 +54,14 @@ export default function AdminContent() {
 
   useEffect(() => {
     let active = true;
-    void getAdminAccess().then((result) => {
+    void editorAccess().then((result) => {
       if (!active) return;
       setAccess(result);
       if (result.status === "admin") void loadGames();
     });
-    return () => { active = false; };
+    const reload = () => void loadGames();
+    window.addEventListener("recplus:game-synced", reload);
+    return () => { active = false; window.removeEventListener("recplus:game-synced", reload); };
   }, [loadGames]);
 
   async function changeStatus(game: ManagedGame, next: "archived" | "published") {
@@ -71,21 +75,40 @@ export default function AdminContent() {
     const now = new Date().toISOString();
     const { error } = await createSupabaseBrowserClient().from("games").update(publishing
       ? { moderation_status: "published", visibility: "public", published_at: now, reviewed_at: now }
-      : { moderation_status: "archived", visibility: "private", reviewed_at: now }).eq("id", game.id);
-    if (error) { setNotice("상태를 바꾸지 못했어요. 관리자 권한을 다시 확인해주세요."); return; }
+      : { moderation_status: "archived", visibility: "private", reviewed_at: now }).eq("id", game.id).eq("updated_at", game.updated_at).select("id").single();
+    if (error) { setNotice("상태를 변경할 수 없어요. 새로고침 후 다시 확인하세요."); return; }
     setNotice(publishing ? "게임을 공개했어요." : "게임을 보관했어요.");
     await loadGames();
   }
 
-  async function deleteGame(game: ManagedGame) {
-    if (!window.confirm(`“${game.name}”을 완전히 삭제할까요? 연결된 문제·제시어도 함께 삭제되며 되돌릴 수 없습니다.`)) return;
-    setNotice("");
-    const { error } = await createSupabaseBrowserClient().from("games").delete().eq("id", game.id);
-    if (error) { setNotice("게임을 삭제하지 못했어요. 관리자 권한을 다시 확인해주세요."); return; }
-    setNotice("게임과 연결된 문항을 삭제했어요.");
+  async function toggleTrash(game: ManagedGame) {
+    const restore = Boolean(game.trashed_at);
+    const action = restore ? "비공개 초안으로 복원" : "휴지통으로 이동";
+    if (!window.confirm(`“${game.name}”을 ${action}할까요? 기존 기록과 문항은 유지됩니다.`)) return;
+    const { error } = await createSupabaseBrowserClient().from("games").update({
+      trashed_at: restore ? null : new Date().toISOString(),
+      visibility: "private",
+      moderation_status: restore ? "draft" : "archived",
+    }).eq("id", game.id).eq("updated_at", game.updated_at).eq("source", "official").select("id").single();
+    if (error) return setNotice("다른 기기의 변경사항과 연결 상태를 확인하고 새로고침하세요.");
+    setNotice(`${game.name} · ${action} 완료`);
     await loadGames();
   }
 
+  async function duplicate(game: ManagedGame) {
+    if (!window.confirm("기본 정보와 문항을 비공개 초안으로 복제할까요?")) return;
+    const { error } = await createSupabaseBrowserClient().rpc("copy_official_game", {
+      p_id: game.id, p_updated: game.updated_at,
+    });
+    if (error) return setNotice("복제하지 못했어요. 새로고침 후 확인해 주세요.");
+    setFilter("draft");
+    setQuery("");
+    setNotice("게임을 복제했어요.");
+    await loadGames();
+  }
+
+  const games = useMemo(() => allGames.filter(game => !game.trashed_at), [allGames]);
+  const trash = allGames.filter(game => game.trashed_at);
   const groups = useMemo(() => ({
     archived: games.filter((game) => game.moderation_status === "archived"),
     draft: games.filter((game) => game.source === "official" && game.moderation_status === "draft"),
@@ -93,7 +116,8 @@ export default function AdminContent() {
     published: games.filter((game) => game.moderation_status === "published"),
   }), [games]);
   const totalItems = games.reduce((sum, game) => sum + game.itemCount, 0);
-  const visibleGames = filter === "all" ? games : games.filter((game) => game.moderation_status === filter);
+  const filtered = filter === "trash" ? trash : filter === "all" ? games : games.filter(game => game.moderation_status === filter);
+  const visibleGames = filtered.filter(game => game.name.toLowerCase().includes(query.trim().toLowerCase()));
   const low = games.filter(game => game.source === "official" && game.itemCount < itemTargetFor({ id: game.id, source: "official" }))
     .sort((a, b) => a.itemCount - b.itemCount);
 
@@ -105,10 +129,12 @@ export default function AdminContent() {
     <section className={styles.intro}>
       <div><p>관리자</p><h1>게임 운영 현황</h1></div>
       <div className={styles.shortcuts}>
-        <Link href="/admin/games/new">＋ 공식 게임 등록</Link>
+        <a href="/admin/games/new">＋ 공식 게임 등록</a>
+        <Link href="/admin/media">미디어 라이브러리 →</Link>
         <Link href="/admin/guides">게임 가이드 →</Link><Link href="/admin/content">문항 관리 →</Link>
       </div>
     </section>
+    <QueueStatus owner={access.userId} />
     <section className={styles.summary} aria-label="게임 운영 요약">
       <article><span>전체 게임</span><strong>{games.length}</strong><small>관리 대상 전체</small></article><article><span>공개 중</span><strong>{groups.published.length}</strong><small>라이브러리 노출</small></article><article><span>개발 중</span><strong>{groups.draft.length}</strong><small>공식 초안</small></article><article><span>검수 대기</span><strong>{groups.pending.length}</strong><small>사용자 신청</small></article><article><span>전체 문항</span><strong>{totalItems}</strong><small>문제·제시어</small></article>
     </section>
@@ -133,7 +159,11 @@ export default function AdminContent() {
           <i className={`${styles.status} ${styles[game.moderation_status]}`}>{statusLabel[game.moderation_status]}</i><b>{recent ? "수정" : "문항 관리"} →</b>
         </Link>)}</div>
     </section>
-    <section className={styles.list}><div className={styles.sectionHeading}><div><h2>전체 게임</h2><span>상태별로 모아보고, 수정·공개·보관 작업을 처리하세요.</span></div></div><div className={styles.filters} aria-label="게임 상태 필터">{filters.map((value) => <button className={filter === value ? styles.activeFilter : ""} key={value} type="button" onClick={() => setFilter(value)}>{value === "all" ? `전체 ${games.length}` : `${statusLabel[value]} ${games.filter((game) => game.moderation_status === value).length}`}</button>)}</div>{visibleGames.length ? <div className={styles.rows}>{visibleGames.map((game) => <article className={styles.row} key={game.id}><div><strong>{game.name}</strong><span>{sourceLabel(game)} · 문항 {game.itemCount}개 · {game.submitted_at ? `${formatDate(game.submitted_at)} 신청` : `${formatDate(game.updated_at)} 수정`}</span></div><div className={styles.rowActions}><i className={`${styles.status} ${styles[game.moderation_status]}`}>{statusLabel[game.moderation_status]}</i>{game.source === "official" && <Link prefetch={false} href={`/admin/guides?game=${encodeURIComponent(game.id)}`}>가이드</Link>}{game.source === "official" && <Link prefetch={false} href={`/admin/content?game=${encodeURIComponent(game.id)}`}>문항</Link>}<Link href={`/admin/games/${game.id}/edit`}>{game.moderation_status === "pending_review" ? "검토" : "수정"}</Link><Link href={`/games/${game.id}`}>보기</Link>{game.source === "official" && game.moderation_status !== "published" && <button type="button" onClick={() => void changeStatus(game, "published")}>공개</button>}{game.moderation_status !== "archived" && <button type="button" onClick={() => void changeStatus(game, "archived")}>보관</button>}<button className={styles.delete} type="button" onClick={() => void deleteGame(game)}>삭제</button></div></article>)}</div> : <Empty text="다른 상태를 선택하거나 새 공식 게임을 등록해보세요." />}</section>
+    <section className={styles.list}><div className={styles.sectionHeading}><div><h2>전체 게임</h2><span>상태별로 모아보고, 수정·공개·보관 작업을 처리하세요.</span></div></div><input type="search" className={styles.search} aria-label="게임 이름 검색" placeholder="게임 이름 검색" value={query} onChange={event => setQuery(event.target.value)} />
+    <div className={styles.filters} aria-label="게임 상태 필터">{filters.map((value) => <button className={filter === value ? styles.activeFilter : ""} key={value} type="button" onClick={() => setFilter(value)}>{value === "trash" ? `휴지통 ${trash.length}` : value === "all" ? `전체 ${games.length}` : `${statusLabel[value]} ${games.filter((game) => game.moderation_status === value).length}`}</button>)}</div>{visibleGames.length ? <div className={styles.rows}>{visibleGames.map((game) => <article className={styles.row} key={game.id}><div><strong>{game.name}</strong><span>{sourceLabel(game)} · 문항 {game.itemCount}개 · {game.submitted_at ? `${formatDate(game.submitted_at)} 신청` : `${formatDate(game.updated_at)} 수정`}</span></div><div className={styles.rowActions}><i className={`${styles.status} ${styles[game.moderation_status]}`}>{statusLabel[game.moderation_status]}</i>{game.trashed_at ? <button type="button" onClick={() => void toggleTrash(game)}>복원</button> : <>
+      {game.source === "official" && <button type="button" onClick={() => void duplicate(game)}>복제</button>}
+      {game.source === "official" && <Link prefetch={false} href={`/admin/guides?game=${encodeURIComponent(game.id)}`}>가이드</Link>}{game.source === "official" && <Link prefetch={false} href={`/admin/content?game=${encodeURIComponent(game.id)}`}>문항</Link>}<Link href={`/admin/games/${game.id}/edit`}>{game.moderation_status === "pending_review" ? "검토" : "수정"}</Link><Link href={`/games/${game.id}`}>보기</Link>{game.source === "official" && game.moderation_status !== "published" && <button type="button" onClick={() => void changeStatus(game, "published")}>공개</button>}{game.moderation_status !== "archived" && <button type="button" onClick={() => void changeStatus(game, "archived")}>보관</button>}{game.source === "official" && <button className={styles.delete} type="button" onClick={() => void toggleTrash(game)}>휴지통</button>}
+    </>}</div></article>)}</div> : <Empty text="다른 상태를 선택하거나 새 공식 게임을 등록해보세요." />}</section>
   </main>;
 }
 

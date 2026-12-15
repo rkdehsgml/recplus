@@ -23,9 +23,10 @@ export default function AdminSessionGuard({ children }: AdminSessionGuardProps) 
     let active = true;
 
     async function confirmAdminSession() {
+      if (!navigator.onLine && window.location.pathname === "/admin/games/new") return;
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError || !userData.user) {
-        if (active) leaveAdmin();
+        if (active && (window.location.pathname !== "/admin/games/new" || (navigator.onLine && !userError?.name.includes("Retryable")))) leaveAdmin();
         return;
       }
 
@@ -35,7 +36,8 @@ export default function AdminSessionGuard({ children }: AdminSessionGuardProps) 
         .eq("user_id", userData.user.id)
         .maybeSingle();
 
-      if ((roleError || role?.role !== "admin") && active) leaveAdmin();
+      if (roleError && window.location.pathname === "/admin/games/new" && !roleError.code) return;
+      if (active && (roleError || role?.role !== "admin")) leaveAdmin();
     }
 
     void confirmAdminSession();
@@ -46,7 +48,7 @@ export default function AdminSessionGuard({ children }: AdminSessionGuardProps) 
         return;
       }
 
-      if (session) void confirmAdminSession();
+      if (session) setTimeout(() => { if (active) void confirmAdminSession(); }, 0);
     });
 
     function handleVisibilityChange() {
@@ -54,12 +56,14 @@ export default function AdminSessionGuard({ children }: AdminSessionGuardProps) 
     }
 
     window.addEventListener("focus", handleVisibilityChange);
+    window.addEventListener("online", handleVisibilityChange);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       active = false;
       listener.subscription.unsubscribe();
       window.removeEventListener("focus", handleVisibilityChange);
+      window.removeEventListener("online", handleVisibilityChange);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [leaveAdmin]);

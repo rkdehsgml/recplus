@@ -1,5 +1,5 @@
-const SHELL_CACHE = "recplus-shell-v1";
-const RUNTIME_CACHE = "recplus-runtime-v1";
+const SHELL_CACHE = "recplus-shell-v2";
+const RUNTIME_CACHE = "recplus-runtime-v2";
 const SHELL_PATHS = [
   "/",
   "/games",
@@ -50,6 +50,28 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Cache only the anonymous editor shell and its own versioned assets.
+async function prepareEditor() {
+  const cache = await caches.open(SHELL_CACHE);
+  const path = "/offline/game";
+  const response = await fetch(path, { credentials: "omit", cache: "no-cache" });
+  if (!response.ok || response.redirected) return false;
+  const html = await response.clone().text();
+  const files = new Set(Array.from(html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+\.(?:js|css))"/g), match => match[1]));
+  if (!files.size) return false;
+  await Promise.all([...files].map(async file => {
+    if (!await cache.match(file)) await cache.add(file);
+  }));
+  await cache.put(path, response);
+  return true;
+}
+
+self.addEventListener("message", event => {
+  if (event.data !== "prepare-editor") return;
+  event.waitUntil(prepareEditor().catch(async () => Boolean(await caches.match("/offline/game")))
+    .then(ready => event.ports[0]?.postMessage(ready)));
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
@@ -59,6 +81,11 @@ self.addEventListener("fetch", (event) => {
 
   // App Router의 RSC 응답이나 인증 요청은 사용자별 상태를 포함할 수 있어 캐시하지 않습니다.
   if (request.headers.has("RSC") || request.headers.has("Next-Router-State-Tree")) return;
+
+  if (request.mode === "navigate" && ["/admin/games/new", "/offline/game"].includes(url.pathname)) {
+    event.respondWith(fetch(request).catch(async () => (await caches.match("/offline/game")) || caches.match("/offline")));
+    return;
+  }
 
   if (request.mode === "navigate" && isOfflineReadyNavigation(url.pathname)) {
     event.respondWith(
