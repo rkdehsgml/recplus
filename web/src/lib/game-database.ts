@@ -182,23 +182,23 @@ export const databaseGameSelect = `
 `;
 
 /** 공개·발행된 게임과 문제팩을 한 번에 읽습니다. */
-export async function loadPublishedGames(): Promise<GameDefinition[]> {
+export async function loadPublishedGames(): Promise<GameDefinition[] | null> {
   try {
     const supabase = createSupabaseBrowserClient();
     const signal = AbortSignal.timeout(8000);
     const [{data,error},{data:guides}] = await Promise.all([
       supabase.from("games").select(databaseGameSelect)
-        .eq("visibility","public").eq("moderation_status","published")
+        .is("trashed_at",null).eq("visibility","public").eq("moderation_status","published")
         .order("published_at",{ascending:false}).abortSignal(signal),
       supabase.from("game_guides").select("game_id,body").abortSignal(signal),
     ]);
-    if (error || !data) return [];
+    if (error || !data) return null;
     const overrides = new Map(guides?.map(row => [row.game_id,readEditorial(row.body)]));
     return (data as unknown as DatabaseGameRow[])
       .map(gameFromDatabaseRow)
       .filter((game): game is GameDefinition => Boolean(game))
       .map(game => ({...game, editorial: overrides.get(game.id)}));
   } catch {
-    return [];
+    return null;
   }
 }

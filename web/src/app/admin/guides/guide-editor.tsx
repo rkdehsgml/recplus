@@ -6,20 +6,20 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { validateEditorial, type Editorial } from "@/lib/editorial";
 import type { ManagedGame } from "../content/data";
-import { saveGuide } from "./actions";
+
 import s from "./page.module.css";
 
 type Props = {
   game: ManagedGame;
   games: ManagedGame[];
   initial: Editorial;
-  revision: number;
+  commit:(body:Editorial)=>Promise<void>;
   unavailable: boolean;
 };
-export default function GuideEditor({ game, games, initial, revision, unavailable }: Props) {
+export default function GuideEditor({ game, games, initial, commit, unavailable }: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState(initial);
-  const [version, setVersion] = useState(revision);
+
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -43,14 +43,10 @@ export default function GuideEditor({ game, games, initial, revision, unavailabl
     setBusy(true);
     try {
       const body = validateEditorial(draft);
-      const result = await saveGuide(game.id, version, body);
-      if (result.revision) {
-        setVersion(result.revision);
-        setDraft(body);
-        setDirty(false);
-        setNotice("저장했어요. 게임 상세에서 확인할 수 있어요.");
-        router.refresh();
-      } else setNotice(result.error ?? "저장하지 못했어요.");
+      await commit(body);
+      setDraft(body);
+      setDirty(false);
+      setNotice("가이드를 작업본에 저장했어요.");
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "저장에 실패했어요.");
     } finally {

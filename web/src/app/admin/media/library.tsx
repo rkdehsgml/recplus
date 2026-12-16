@@ -14,7 +14,7 @@ import styles from "./page.module.css";
 
 type Binding = { asset_id: string; item_id: string; stage: Stage; position: number; start_ms: number; clip_ms: number | null };
 const stages = { question: "문제", hint: "힌트", answer: "정답" };
-const conflict = "item_id,stage,position";
+
 
 function binding(asset: Asset, item: string, stage: Stage, start: number, length: number): Binding {
   const audio = asset.kind === "audio";
@@ -27,10 +27,10 @@ function binding(asset: Asset, item: string, stage: Stage, start: number, length
   return { asset_id: asset.id, item_id: item, stage, position: audio ? 1 : 0, start_ms: startMs, clip_ms: clip };
 }
 
-export default function Library({ game, games, items }: { game: string; games: ManagedGame[]; items: Item[] }) {
+export default function Library({ game, games, items, links, commit }: { links:Binding[]; commit:(links:Binding[])=>Promise<void>; game: string; games: ManagedGame[]; items: Item[] }) {
   const router = useRouter();
   const [assets, setAssets] = useState<Asset[]>([]);
-  const [links, setLinks] = useState<Binding[]>([]);
+
   const [item, setItem] = useState(items[0]?.id ?? "");
   const [stage, setStage] = useState<Stage>("question");
   const [search, setSearch] = useState("");
@@ -57,22 +57,15 @@ export default function Library({ game, games, items }: { game: string; games: M
         rows.push(...data);
         if (data.length < 500) break;
       }
-      const associations: Binding[] = [];
-      for (let n = 0; n < items.length; n += 50) {
-        const { data, error } = await db.from("game_item_media").select("*")
-          .in("item_id", items.slice(n, n + 50).map(entry => entry.id)).in("position", [0,1]);
-        if (error) throw Error("문항 연결 정보를 불러오지 못했어요.");
-        associations.push(...data);
-      }
       if (active) {
         setAssets(rows);
-        setLinks(associations);
+
         setBusy(false);
       }
     }
     void load().catch(error => { if (active) setMessage(error.message); });
     return () => { active = false; };
-  }, [db, items]);
+  }, [db]);
 
   function choose(id: string) {
     setSelected(id);
@@ -118,10 +111,8 @@ export default function Library({ game, games, items }: { game: string; games: M
     const keys = new Set(rows.map(key));
     if (keys.size !== rows.length) throw Error("같은 문항과 단계에는 이미지와 음악을 각각 하나씩 연결하세요.");
     if (links.some(row => keys.has(key(row))) && !confirm("기존 연결을 교체할까요?")) return "교체를 취소했어요.";
-    const { error } = await db.from("game_item_media").upsert(rows, { onConflict: conflict });
-    if (error) throw Error("저장 실패. 문항과 재생 구간을 확인해주세요.");
-    setLinks(current => [...current.filter(row => !keys.has(key(row))), ...rows]);
-    return `${rows.length}건 연결 완료`;
+    await commit([...links.filter(row => !keys.has(key(row))), ...rows]);
+    return `${rows.length}건 작업본에 연결 완료`;
   }
 
   function downloadTemplate() {
@@ -155,12 +146,8 @@ export default function Library({ game, games, items }: { game: string; games: M
 
   function unlink(row: Binding) {
     void perform(async () => {
-      const { error } = await db.from("game_item_media").delete().match({
-        item_id: row.item_id, stage: row.stage, position: row.position, asset_id: row.asset_id,
-      }).select("item_id").single();
-      if (error) throw Error("해제하지 못했어요. 새로고침 후 확인하세요.");
-      setLinks(current => current.filter(entry => entry !== row));
-      return "연결을 해제했어요.";
+      await commit(links.filter(entry => entry !== row));
+      return "작업본에서 연결을 해제했어요.";
     });
   }
   const linked = new Set(links.map(row => row.item_id));

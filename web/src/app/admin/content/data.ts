@@ -10,17 +10,21 @@ export type ManagedGame = {
   moderation_status: string;
   archetype: string;
   count: number;
+  updated_at: string;
+  flagged: boolean | null;
 };
 
 export async function officialGames(client: Client) {
+  const {data:flags,error} = await client.rpc("admin_question_flags");
+  const marked = !error && Array.isArray(flags) ? new Set<string>(flags) : null;
   const games: ManagedGame[] = [];
   while (true) {
     const result = await client.from("games")
-      .select("id, name, revision, moderation_status, archetype, game_items(count)")
+      .select("id, name, revision, updated_at, moderation_status, archetype, game_items(count)")
       .eq("source", "official").is("trashed_at", null).order("id").range(games.length, games.length + 499);
     if (result.error) return null;
     for (const { game_items, ...game } of result.data) {
-      games.push({ ...game, count: game_items[0].count });
+      games.push({ ...game, flagged: marked?.has(game.id) ?? null, count: game_items[0].count });
     }
     if (result.data.length < 500) break;
   }

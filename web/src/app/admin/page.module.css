@@ -93,9 +93,5 @@
 .summary em {background:var(--tone)}
 .page b[data-status] {color:var(--tone)}
 .readiness {display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding-bottom:16px;border-bottom:1px solid #e2e9f2;margin-bottom:18px;font-size:14px}
-.page progress {width:100%;height:6px;appearance:none;border:0;background:#e4ebf3;border-radius:6px;overflow:hidden;accent-color:#19816b}
-.page progress::-webkit-progress-bar {background:#e4ebf3}
-.page progress::-webkit-progress-value {background:#19816b;border-radius:6px}
-.readiness progress {flex:1;min-width:60px;height:9px}
 @media(max-width:960px){.summary {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.summary button {padding:10px;font-size:13px}.summary b {font-size:21px}}
 @media(max-width:460px){.summary button {font-size:12px;padding:8px 6px}}

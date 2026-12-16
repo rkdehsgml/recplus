@@ -73,7 +73,7 @@ async function flush(retryId?: string) {
     const id = request.p_game.id;
     if (retryId ? id !== retryId : failure) continue;
     if (!navigator.onLine || localStorage.getItem(marker) !== owner) return;
-    const { data, error, status } = await db.rpc("create_official_game_once", request)
+    const { data, error, status } = await db.rpc("create_official_game_once", {...request,p_publish:false})
       .abortSignal(AbortSignal.timeout(20000));
     if (!error && data === id) {
       await transaction("readwrite", store => store.delete(id));

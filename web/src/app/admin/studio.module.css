@@ -1,0 +1,23 @@
+.studio,.wait {width:min(var(--site-width),1140px);margin:26px auto 70px;color:#172c46;overflow-wrap:anywhere}
+.studio main {max-width:100%;padding-top:18px;margin:auto}
+.studio h1 {font-size:26px;letter-spacing:-.05em}
+.head,.groups,.diff {display:grid;gap:13px;min-width:0}
+.head,.groups {border:1px solid #dce5ef;background:white;border-radius:20px;padding:20px;margin:12px 0}
+.inline .head {background:#f5f9ff;border:0;padding:14px;margin-bottom:20px}
+.head small,.groups p,.questions small {font-size:13px;color:#526782;line-height:1.55}
+.row {display:flex;flex-wrap:wrap;align-items:center;gap:9px;min-width:0;font-size:14px}
+.row strong {font-size:17px;margin-right:auto}
+.row>button,.row>a,.questions button {color:#215180;background:#edf3fb;padding:10px 13px;border-radius:10px;cursor:pointer;font-weight:650;min-height:40px;font-size:14px}
+.row button:disabled {opacity:.48;cursor:default}
+.row button:hover,.questions button:hover {background:#dfecfc}
+.row button[aria-pressed=true],.row button.accent {color:white;background:#0864c6}
+.row input {border:1px solid #c6d4e5;padding:11px 14px;border-radius:10px;min-width:0;flex:1 1 200px}
+.badge {background:#def5ed;color:#086a50;font-size:13px;padding:7px 11px;border-radius:10px;font-weight:650}
+.questions {display:grid;max-height:53dvh;overflow:auto;gap:4px;align-content:start}
+.questions button {display:flex;align-items:center;text-align:left;gap:14px;background:#f6f8fa}
+.questions button[aria-pressed=true] {background:#e1f2ff;color:#0654a8}
+.questions small {display:block}
+.diff {padding:14px;background:#f4f7fb;border-radius:12px;font-size:14px}
+.diff summary {cursor:pointer}
+.diff pre {white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:640px){.studio {width:calc(100% - 24px)}.head,.groups {padding:14px}.row {gap:6px}.row>button {padding:8px 10px;font-size:13px}.studio main {width:100%}}

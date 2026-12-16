@@ -17,7 +17,7 @@ import styles from "./page.module.css";
 
 export default function GameDetailContent({ id }: { id: string }) {
   const libraryQuery = useLibraryQuery();
-  const { games: catalog } = useGameCatalog();
+  const { games: catalog, loaded, failed } = useGameCatalog();
   const { games: customGames, setGames: setCustomGames } = useCustomGames();
   const { packs } = useItemPacks();
   const [submissionNote, setSubmissionNote] = useState("");
@@ -31,6 +31,7 @@ export default function GameDetailContent({ id }: { id: string }) {
     return catalog.filter((item) => item.id !== game.id && item.profile?.contexts.some((context) => game.profile?.contexts.includes(context))).slice(0, 3);
   }, [catalog, game]);
 
+  if (!game && (!loaded || failed)) return <main className={styles.empty} role="status">{failed ? "게임을 불러오지 못했어요. 연결을 확인해주세요." : "게임을 불러오는 중…"}</main>;
   if (!game) {
     return <main className={styles.empty}><span>✦</span><h1>게임을 찾지 못했어요.</h1><p>게임 라이브러리에서 다시 찾아주세요.</p><Link href={`/games${libraryQuery}`}>게임 라이브러리 보기</Link></main>;
   }

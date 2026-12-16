@@ -1,5 +1,6 @@
 "use client";
 
+import { syncWork } from "@/lib/game-studio";
 import { synchronizeGames } from "@/lib/admin-queue";
 import { useEffect, useState } from "react";
 
@@ -9,6 +10,7 @@ export default function PwaRuntime() {
 
   useEffect(() => {
     function syncGames() {
+      void syncWork().catch(()=>{});
       void synchronizeGames().catch(() => { /* Retry when this device is ready. */ });
     }
     const retry = window.setInterval(syncGames, 30000);
@@ -38,8 +40,8 @@ export default function PwaRuntime() {
 
   if (online) return null;
 
-  if (location.pathname.startsWith("/admin") || location.pathname === "/offline/game") {
-    return <p className="networkNotice" role="status">오프라인 · 신규 등록은 재연결 후 자동 전송됩니다. 빠른 편집과 개별 문항 초안은 연결 후 직접 저장하세요.</p>;
+  if (location.pathname.startsWith("/admin") || location.pathname.startsWith("/offline/")) {
+    return <p className="networkNotice" role="status">오프라인 · 저장한 작업본은 연결 후 자동 동기화됩니다. 공개는 온라인에서만 가능합니다.</p>;
   }
   return <p className="networkNotice" role="status">오프라인 모드예요. 이전에 열어둔 행사와 저장된 진행 기록은 계속 사용할 수 있어요.</p>;
 }

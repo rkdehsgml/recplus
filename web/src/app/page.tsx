@@ -1,5 +1,7 @@
+"use client";
+
 import Link from "next/link";
-import { games } from "@/data/games";
+import { useGameCatalog } from "@/lib/use-game-catalog";
 import { gamePeopleLabel, gameTeamLabel } from "@/lib/game-discovery";
 import { gamePaletteFor } from "@/lib/game-palette";
 import { archetypeLabels, gameSeriesLabels, phaseLabels } from "@/lib/game-types";
@@ -15,13 +17,16 @@ const situations = [
   { id: "dinner", icon: "🍽️", title: "회식", description: "테이블에서도 부담 없이 즐겨요." },
 ] as const;
 
-const deckGames = ["balance", "choseong", "speed-quiz", "charades"].flatMap(id => games.filter(game => game.id === id));
 const collections = [
   { id: "new-journey", note: "순발력과 재치로 도전하는 미션" },
   { id: "earth-arcade", note: "승부욕을 깨우는 스피드 게임" },
 ] as const;
 
 export default function Home() {
+  const { games, loaded, failed } = useGameCatalog();
+  const preferred = ["balance", "choseong", "speed-quiz", "charades"];
+  const deckGames = [...preferred.flatMap(id => games.filter(game => game.id === id)),
+    ...games.filter(game => !preferred.includes(game.id))].slice(0,4);
   return (
     <main className={styles.page}>
       <section className={styles.hero}>
@@ -42,7 +47,7 @@ export default function Home() {
           <Link className={styles.archiveCard} href={`/games?series=${id}`} key={id}>
             <div className={styles.art} aria-hidden="true"><i /><i /><i /></div>
             <small>{note}</small><h3>{gameSeriesLabels[id]}</h3>
-            <b>{games.filter(game => game.series?.includes(id)).length}개 게임 <span>›</span></b>
+            <b>{loaded && !failed ? games.filter(game => game.series?.includes(id)).length + "개 게임" : "게임 보기"} <span>›</span></b>
           </Link>)}</div>
       </MotionReveal>
 
@@ -54,7 +59,7 @@ export default function Home() {
         </div>
       </MotionReveal>
 
-      <MotionReveal className={styles.section}>
+      {deckGames.length > 0 && <MotionReveal className={styles.section}>
         <div className={styles.sectionHead}><h2>가볍게 시작하는 첫 게임</h2></div>
         <div className={styles.featuredGrid}>
           {deckGames.filter(game => game.id !== "speed-quiz").map(game => (
@@ -65,7 +70,7 @@ export default function Home() {
             </Link>
           ))}
         </div>
-      </MotionReveal>
+      </MotionReveal>}
 
       <MotionReveal className={styles.planPrompt}>
         <h2>게임을 골랐다면,<br />행사 순서도 정해볼까요?</h2>
