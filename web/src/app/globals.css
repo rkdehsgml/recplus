@@ -147,3 +147,9 @@ body:has(dialog[open]) { overflow:hidden; }
   body { min-height:100dvh; background:radial-gradient(ellipse 100% 340px at 85% 0%,#e4f1ff99,transparent),linear-gradient(#fff,transparent 460px),#f6f7fa; }
   main :is(input:not([type="checkbox"],[type="radio"]),textarea,select) { font-size:max(16px,1em); }
 }
+
+.draftConflict, .draftRetry { position:fixed; z-index:110; left:50%; top:78px; transform:translateX(-50%); max-width:92vw; background:#14213d; color:white; padding:14px 18px; border-radius:18px; box-shadow:0 12px 38px #15284333; font-size:14px; }
+.draftConflict { width:430px; overflow-wrap:anywhere; max-height:70dvh; overflow:auto; }
+.draftConflict p { margin:6px 0; color:#d0dff3; }
+.draftConflict button { display:block; width:100%; text-align:left; background:white; color:#14213d; border-radius:10px; padding:12px; margin-top:10px; }
+.draftRetry { top:auto; bottom:104px; }

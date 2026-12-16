@@ -16,6 +16,7 @@ import { placeLabels } from "@/lib/game-types";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import ConfirmDialog from "../ui/confirm-dialog";
+import ParrotMascot from "../ui/parrot-mascot";
 import styles from "./page.module.css";
 
 function totalMinutes(cue: SavedCueSheet) {
@@ -171,8 +172,8 @@ export default function CueSheetsPage() {
       )}
 
       {signedOut && !cueSheets.length ? (
-        <section className={styles.signInEmpty}>
-          <span>◷</span>
+        <section className={`${styles.signInEmpty} ${styles.withMascot}`}>
+          <span className={styles.perchedMascot} aria-hidden="true"><ParrotMascot pose="sit" /></span>
           <h2>행사 플랜을 보려면 로그인하세요.</h2>
           <p>다른 기기에서 준비한 행사도 계정으로 불러올 수 있어요.</p>
           <Link href="/login">로그인하기</Link>
@@ -222,8 +223,8 @@ export default function CueSheetsPage() {
           </button>
         </section>
       ) : loaded ? (
-        <section className={styles.empty}>
-          <span>◷</span>
+        <section className={`${styles.empty} ${styles.withMascot}`}>
+          <span className={styles.perchedMascot} aria-hidden="true"><ParrotMascot pose="sit" /></span>
           <h2>저장한 행사 플랜이 없어요.</h2>
           <p>조건을 고르면 추천 게임을 모아 행사 플랜으로 저장할 수 있어요.</p>
           <Link href="/create">첫 행사 준비하기</Link>

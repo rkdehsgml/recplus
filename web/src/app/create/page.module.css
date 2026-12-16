@@ -20,7 +20,9 @@
 .stepNav strong { font-size: 13px; }.stepNav small { margin-top: 3px; font-size: 10px; }
 .stepNav .stepNavActive { border-color: #cfe7fb; color: #075eac; background: #f1f9ff; }
 .stepNav .stepNavActive i { color: white; background: var(--blue); box-shadow: 0 4px 10px rgb(0 113 227 / 20%); }
-.railTip { display: grid; grid-template-columns: 23px minmax(0, 1fr); gap: 8px; margin-top: 42px; padding: 13px; border-radius: 12px; color: #3f6e92; background: #eef7ff; }
+.railTip { position: relative; display: block; margin-top: 76px; padding: 20px 17px 17px; border-radius: 18px; color: #3f6e92; background: #eef7ff; }
+.railMascot { position: absolute; right: 16px; top: -64px; width: 74px; height: 74px; pointer-events: none; }
+.railMascot svg { width: 100%; height: 100%; display: block; }
 .railTip span { font-size: 14px; }.railTip p { margin: 0; font-size: 11px; line-height: 1.55; }
 .wizard { width: 100%; min-height: 0; padding: 24px 38px 46px; border: 1px solid rgb(255 255 255 / 88%); border-radius: 26px; background: rgb(255 255 255 / 86%); box-shadow: 0 18px 54px rgb(30 75 110 / 8%); }
 .progress { display: flex; gap: 6px; margin-bottom: 39px; }
@@ -109,7 +111,7 @@
 .stepNav button { padding:14px; gap:14px; border-radius:17px; }
 .stepNav .stepNavActive { background:var(--surface); border-color:transparent; box-shadow:var(--panel-shadow); }
 .stepNav i { width:32px; height:32px; border-radius:50%; font-size:14px; }
-.railTip { margin-top:28px; border-radius:18px; padding:17px; }
+.railTip { margin-top:76px; border-radius:18px; padding:20px 17px 17px; }
 .wizard { background:white; border:none; border-radius:var(--panel-radius); box-shadow:var(--panel-shadow); padding:32px 36px 38px; }
 .step h1 { font-size:clamp(32px,3.4vw,44px); letter-spacing:var(--heading-track); font-weight:740; }
 .step .stepLabel { letter-spacing:-.01em; font-size:14px; }
@@ -152,3 +154,7 @@
   .mobileFooter :global(.mobileStepSubmit) { width:auto; min-width:106px; padding-inline:10px; }
   .mobileFooter strong { font-size:14px; }
 }
+
+.basket { margin-bottom:20px; }
+.basket summary { cursor:pointer; color:#075cae; font-weight:700; padding:8px 0; }
+.basket .selection { margin:6px 0; }

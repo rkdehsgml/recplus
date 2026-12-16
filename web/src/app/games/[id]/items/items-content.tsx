@@ -1,5 +1,6 @@
 "use client";
 
+import { resumePath, useEventDraft } from "@/app/event-draft";
 import QuestionPicker from "@/app/ui/question-picker";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -34,7 +35,7 @@ function ItemAnswer({ item }: { item: GameItem }) {
 export default function ItemPackContent({ id }: { id: string }) {
   const router = useRouter();
   const [picking,setPicking] = useState(false);
-  const [error,setError] = useState("");
+  const { add, owner } = useEventDraft();
   const libraryQuery = useLibraryQuery();
   const { games: catalog, loaded: catalogReady, failed } = useGameCatalog();
   const { games: customGames, loaded: customReady } = useCustomGames();
@@ -71,23 +72,11 @@ export default function ItemPackContent({ id }: { id: string }) {
       </section>
       {items.length > 0 && <div className={styles.pick}>
         <div><strong>행사에 쓸 문항 고르기</strong><p>직접 고르거나 원하는 개수만큼 랜덤으로 뽑아보세요.</p></div>
-        <button disabled={!loaded || !catalogReady || !customReady} onClick={() => setPicking(true)}>문항 선택</button>
-        {error && <p role="alert">{error}</p>}
+        <button disabled={!owner || !loaded || !catalogReady || !customReady} onClick={() => setPicking(true)}>문항 선택</button>
+
       </div>}
       {picking && <QuestionPicker name={game.name} items={items} close={() => setPicking(false)} apply={ids => {
-        const params = new URLSearchParams({game: game.id});
-        if (ids) {
-          try {
-            const token = crypto.randomUUID();
-            sessionStorage.setItem("recplus.pick." + token,JSON.stringify({game:game.id,ids}));
-            params.set("pick",token);
-          } catch {
-            setError("선택을 전달할 수 없어요. 행사 플랜에서 다시 선택해주세요.");
-            setPicking(false);
-            return;
-          }
-        }
-        router.push("/create?" + params);
+        if (owner) router.push(resumePath(add(game, ids ?? null)));
       }} />}
       <section className={styles.list} aria-label="등록된 문항 목록">
         <div className={styles.toolbar}>

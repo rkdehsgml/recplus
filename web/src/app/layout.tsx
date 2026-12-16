@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
 import "./globals.css";
 import PwaRuntime from "./pwa-runtime";
+import EventBasket from "./event-basket";
+import { EventDraftProvider } from "./event-draft";
 import SiteHeader from "./site-header";
 
 export const metadata: Metadata = {
@@ -14,7 +16,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko">
-      <body><SiteHeader /><PwaRuntime />{children}</body>
+      <body><SiteHeader /><PwaRuntime /><EventDraftProvider>{children}<EventBasket /></EventDraftProvider></body>
     </html>
   );
 }

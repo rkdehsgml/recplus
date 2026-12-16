@@ -1,12 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
   <title id="title">레크플러스</title>
-  <defs>
-    <linearGradient id="background" x1="70" y1="40" x2="450" y2="480" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#1f7ae0"/>
-      <stop offset="1" stop-color="#12304e"/>
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" fill="url(#background)"/>
-  <circle cx="369" cy="151" r="47" fill="#8bc7ff" opacity=".92"/>
-  <path fill="#fff" d="M146 146h108c65 0 108 36 108 94 0 38-20 67-54 83l69 83h-94l-60-72h-13v72h-64V146Zm64 53v84h38c30 0 49-15 49-42s-19-42-49-42h-38Z"/>
+  <rect width="512" height="512" fill="#ffffff"/>
+  <g transform="translate(36, 46) scale(3.79) translate(-42, -16)">
+    <path d="M95 52 C86 41, 85 29, 92 28 C98 28, 100 40, 100 51 Z" fill="#FFA928"/>
+    <path d="M99 52 C95 32, 102 18, 113 21 C121 23, 115 40, 105 51 Z" fill="#FFD43B"/>
+    <path d="M100 50 C134 50, 153 75, 155 114 C157 148, 137 166, 100 166 C63 166, 43 148, 45 114 C47 75, 66 50, 100 50 Z" fill="#FFD43B"/>
+    <circle cx="63" cy="107" r="8.5" fill="#FF8585" opacity=".78"/>
+    <circle cx="137" cy="107" r="8.5" fill="#FF8585" opacity=".78"/>
+    <ellipse cx="77" cy="98" rx="7.5" ry="8.4" fill="#14213D"/>
+    <ellipse cx="123" cy="98" rx="7.5" ry="8.4" fill="#14213D"/>
+    <circle cx="74.8" cy="95.3" r="2.7" fill="#FFFFFF"/>
+    <circle cx="120.8" cy="95.3" r="2.7" fill="#FFFFFF"/>
+    <path d="M92 98 C92 92.5, 108 92.5, 108 98 C108 103.5, 103.5 106, 100 106 C96.5 106, 92 103.5, 92 98 Z" fill="#FFA928"/>
+  </g>
 </svg>

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import BrandLogo from "./ui/brand-logo";
 import styles from "./site-header.module.css";
 import SiteDotWave from "./site-dot-wave";
 
@@ -138,8 +139,7 @@ export default function SiteHeader() {
     <header ref={header} className={`${styles.header} ${scrolled ? styles.scrolled : ""} ${hidden ? styles.hidden : ""}`}>
       <div className={styles.inner}>
         <Link className={styles.brand} href="/" onClick={() => { setMenuOpen(false); setAccountMenuOpen(false); }} aria-label="레크플러스 홈">
-          <span className={styles.brandMark}>R</span>
-          <span>레크플러스</span>
+          <BrandLogo size="md" />
         </Link>
 
         <div className={styles.mobileLinks}>

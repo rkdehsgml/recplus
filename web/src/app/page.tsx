@@ -7,6 +7,8 @@ import { gamePaletteFor } from "@/lib/game-palette";
 import { archetypeLabels, gameSeriesLabels, phaseLabels } from "@/lib/game-types";
 import { FeaturedGameDeck } from "./featured-game-deck";
 import { MotionReveal } from "./motion-reveal";
+import BrandLogo from "./ui/brand-logo";
+import ParrotMascot from "./ui/parrot-mascot";
 import styles from "./page.module.css";
 
 const situations = [
@@ -31,7 +33,10 @@ export default function Home() {
     <main className={styles.page}>
       <section className={styles.hero}>
         <div className={styles.heroCopy}>
-          <h1>오늘 모임엔<br /><em>어떤 게임이 좋을까?</em></h1>
+          <div className={styles.heroHeadline}>
+            <span className={styles.heroMascot} aria-hidden="true"><ParrotMascot pose="think" /></span>
+            <h1>오늘 모임엔<br /><em>어떤 게임이 좋을까?</em></h1>
+          </div>
           <p>친구들과의 MT부터 회사 워크숍까지.<br />인원과 장소에 딱 맞는 게임을 찾아보세요.</p>
           <div className={styles.heroActions}>
             <Link className={styles.primaryButton} href="/games">게임 찾아보기</Link>
@@ -73,10 +78,17 @@ export default function Home() {
       </MotionReveal>}
 
       <MotionReveal className={styles.planPrompt}>
-        <h2>게임을 골랐다면,<br />행사 순서도 정해볼까요?</h2>
-        <Link className={styles.primaryButton} href="/create">행사 준비하기</Link>
+        <div className={styles.promptCopy}>
+          <span className={styles.promptTag}>큐와 함께 5분 완성</span>
+          <h2>게임을 골랐다면,<br />행사 순서도 정해볼까요?</h2>
+          <p>장소와 인원만 알려주면 오프닝부터 피날레까지 어색할 틈 없이 짜드려요.</p>
+          <Link className={styles.primaryButton} href="/create">행사 준비하기</Link>
+        </div>
+        <div className={styles.giantCueStage} aria-hidden="true">
+          <ParrotMascot pose="giant-stage" />
+        </div>
       </MotionReveal>
-      <footer className={styles.footer}><strong>레크플러스</strong><Link href="/terms">이용약관</Link><Link href="/privacy">개인정보처리방침</Link></footer>
+      <footer className={styles.footer}><BrandLogo size="sm" /><Link href="/terms">이용약관</Link><Link href="/privacy">개인정보처리방침</Link></footer>
     </main>
   );
 }

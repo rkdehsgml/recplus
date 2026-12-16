@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { recommendGames, type RecommendationInput } from "@/engine/recommend";
+import { useEventDraft, type EventDraft } from "../../event-draft";
+import type { GameDefinition } from "@/lib/game-types";
+import { playModeFor, recommendGames, type RecommendationInput } from "@/engine/recommend";
 import { places, type Place } from "@/lib/game-types";
 import { useGameCatalog } from "@/lib/use-game-catalog";
 import { useCustomGames } from "@/lib/use-custom-games";
@@ -35,6 +37,8 @@ export default function ResultContent() {
   const params = useSearchParams();
   const { games: catalog, loaded: catalogReady } = useGameCatalog();
   const { games: customGames, loaded: customReady } = useCustomGames();
+  const { owner, draft, externalRevision } = useEventDraft();
+  const draftId = params.get("draft");
   const selectedId = params.get("game") || undefined;
   const place = validPlace(params.get("place"));
   const peopleParam = params.get("people");
@@ -48,9 +52,10 @@ export default function ResultContent() {
   const games = useMemo(() => [...new Map([...catalog, ...customGames].map((game) => [game.id, game])).values()], [catalog, customGames]);
   const cue = useMemo(() => recommendGames(games, input, selectedId), [games, input, selectedId]);
   const selected = games.find(game => game.id === selectedId);
-  if (!catalogReady || !customReady) {
+  if (!catalogReady || !customReady || !owner) {
     return <main className={styles.page}><section className={styles.intro}><h1>행사 플랜</h1><p role="status">모임 조건에 맞는 게임을 고르고 있어요…</p></section></main>;
   }
+  if (draftId) return <DraftPlan key={owner + draftId + ":" + externalRevision} initial={draft?.id === draftId ? draft : null} games={games} />;
   const cueKey = params.toString();
   const token = params.get("pick");
   const ids = token && selectedId ? readSelection(token,selectedId) : undefined;
@@ -66,4 +71,31 @@ export default function ResultContent() {
       <EditableCue key={cueKey} initialCue={initialCue} input={input} games={games} />
     </main>
   );
+}
+
+function DraftPlan({ initial, games }: { initial: EventDraft | null; games: GameDefinition[] }) {
+  // Keep the editor mounted after a successful save removes the temporary copy.
+  const [draft] = useState(initial);
+  if (draft?.editingConditions) return <main className={styles.page}>
+    <Link href="/create">변경 중인 행사 조건 이어서 작성하기 →</Link>
+  </main>;
+  if (!draft?.plan) return <main className={styles.page}>
+    <p>이 임시 행사는 저장되었거나 삭제됐어요.</p>
+    <Link href="/cuesheets">내 행사 보기</Link> · <Link href="/create">행사 만들기</Link>
+  </main>;
+  const { input } = draft.plan;
+  const cue = draft.slots.flatMap(slot => {
+    const game = games.find(item => item.id === slot.id);
+    return game ? [{ ...game, selectedItemIds: slot.selectedItemIds,
+      allocatedDuration: slot.allocatedDuration ?? Math.max(5, game.duration),
+      reason: slot.reason ?? "직접 담은 게임이에요.",
+      playMode: slot.playMode ?? playModeFor(game, input.mode) }] : [];
+  });
+  if (cue.length !== draft.slots.length) return <main className={styles.page}>
+    <p role="alert">일부 게임을 불러올 수 없어 임시 행사를 그대로 보관했어요. 다시 연결하거나 담은 목록을 확인해 주세요.</p>
+    <Link href="/create">담은 게임 확인하기</Link>
+  </main>;
+  return <main className={styles.page}>
+    <EditableCue games={games} initialCue={cue} input={input} draft={draft} />
+  </main>;
 }

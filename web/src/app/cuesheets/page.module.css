@@ -21,7 +21,9 @@
 .card > a { border-radius:99px; min-height:46px; }
 .empty h2,.signInEmpty h2 { font-size:23px; font-weight:710; }
 .empty p,.signInEmpty p { font-size:15px; margin-bottom:28px; }
-.empty > span,.signInEmpty > span { width:60px; height:60px; font-size:34px; border-radius:50%; }
+.withMascot { position:relative; margin-top:58px; }
+.empty > .perchedMascot, .signInEmpty > .perchedMascot { position:absolute; left:50%; top:-79px; transform:translateX(-50%); display:block; width:92px; height:92px; padding:0; margin:0; border:none; border-radius:0; background:transparent; box-shadow:none; pointer-events:none; }
+.perchedMascot svg { width:100%; height:100%; display:block; }
 @media(max-width:680px) {
   .intro { padding-bottom:24px; }
   .titleRow a { padding:11px 16px; font-size:14px; }

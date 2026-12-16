@@ -25,8 +25,7 @@
 }
 
 .inner { display: flex; width: min(1120px, calc(100% - 48px)); height: 54px; align-items: center; justify-content: space-between; margin: 0 auto; }
-.brand { display: inline-flex; flex: none; align-items: center; gap: 8px; font-size: 16px; font-weight: 750; letter-spacing: -.045em; }
-.brandMark { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 9px; color: white; background: linear-gradient(135deg, #0071e3, #55b7ff); box-shadow: 0 5px 13px rgb(0 113 227 / 22%); font-size: 13px; font-weight: 800; }
+.brand { display: inline-flex; flex: none; align-items: center; }
 
 .navigation { display: flex; min-width: 0; align-items: center; gap: 1px; }
 .navigation > a:not(.createButton,.signInButton) { position: relative; padding: 8px 10px; border-radius: 8px; color: #48494f; font-size: 13px; font-weight: 560; transition: color 160ms ease, background 160ms ease; }
@@ -87,7 +86,7 @@
 .mobileLinks { display:none; }
 @media(max-width:760px) {
   .inner { width:calc(100% - 28px); }
-  .brand { gap:6px; font-size:15px; }
+  .brand { transform:scale(.94); transform-origin:left center; }
   .mobileLinks { display:flex; gap:4px; margin-left:auto; }
   .mobileLinks a { display:flex; align-items:center; min-height:44px; padding:0 8px; font-size:13px; font-weight:620; }
   .mobileLinks a[aria-current] { color:#0065cb; }

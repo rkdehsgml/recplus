@@ -1,0 +1,30 @@
+.add, .bar a { color:#075cae; font-weight:700; font-size:14px; background:#edf6ff; border-radius:22px; padding:8px 13px; white-space:nowrap; }
+.add[aria-pressed=true] { background:#14213d; color:#ffdf68; }
+.bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:0 0 18px; font-size:13px; color:#58667a; }
+.bar span { margin-right:auto; }
+.bar button, .clear { text-decoration:underline; text-underline-offset:3px; }
+.dock { position:fixed; z-index:35; right:clamp(12px,3vw,44px); bottom:calc(20px + env(safe-area-inset-bottom)); display:flex; align-items:center; background:#14213d; color:white; box-shadow:0 6px 26px #13244438; border-radius:24px; padding:8px 10px 8px 0; }
+.resume { display:flex; align-items:center; gap:6px; font-weight:750; font-size:15px; padding-right:14px; }
+.resume small { display:block; color:#c4d6ef; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:min(31vw,180px); font-size:12px; }
+.bird { position:relative; width:74px; height:44px; }
+.bird svg { position:absolute; bottom:-5px; width:76px; height:76px; }
+.count { background:#ffda43; color:#14213d; padding:12px; border-radius:17px; font-size:14px; font-weight:750; }
+.panel { margin:auto; width:min(92vw,390px); max-height:80dvh; border:0; border-radius:24px; padding:22px; color:#14213d; overflow-wrap:anywhere; }
+.panel::backdrop { background:#0c1d3c61; }
+.panel header, .panel li { display:flex; justify-content:space-between; gap:12px; align-items:center; }
+.panel header { font-size:21px; }
+.panel button { padding:10px; flex:none; }
+.panel p, .clear, .panel li button { font-size:14px; color:#52637b; }
+.panel ul { margin:16px 0; padding:0; }
+.panel li { border-top:1px solid #e2e9f0; min-height:48px; }
+.continue { display:block; text-align:center; border-radius:14px; padding:14px; background:var(--blue); color:white; font-weight:700; }
+.clear { display:block; margin:10px auto 0; }
+@media (prefers-reduced-motion:no-preference) {
+  .bird { animation:hop .36s ease-out; }
+  @keyframes hop { 50% { transform:translateY(-9px) rotate(-7deg); } }
+}
+@media (max-width:360px) {
+  .resume { font-size:13px; padding-right:8px; }
+  .count { padding:11px 8px; font-size:13px; }
+}
+@media print { .dock, .bar { display:none; } }

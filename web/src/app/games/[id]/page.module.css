@@ -1,5 +1,5 @@
 .empty { display: grid; min-height: 100vh; place-content: center; padding: 30px; text-align: center; }
-.empty > span { display: grid; width: 52px; height: 52px; margin: 0 auto 16px; place-items: center; border-radius: 16px; color: var(--blue); background: var(--blue-soft); font-size: 22px; }
+.emptyMascot { display: inline-flex; justify-content: center; margin: 0 auto 12px; }
 .empty h1 { margin: 0; font-size: 24px; }
 .empty p { margin: 9px 0 20px; color: var(--muted); font-size: 13px; }
 .empty a { padding: 11px 15px; border-radius: 999px; color: white; background: var(--blue); font-size: 13px; font-weight: 700; }
@@ -44,11 +44,15 @@
 .panel li { display:flex; align-items:baseline; gap:14px; font-size:17px; }
 .panel li span { display:grid; place-items:center; background:var(--blue-soft); color:#0061b8; font-size:14px; font-weight:700; width:30px; height:30px; border-radius:50%; flex:none; }
 .panel blockquote { padding:18px 20px; margin-top:24px; border-radius:16px; background:#f6f7fa; font-size:16px; line-height:1.7; color:#424650; }
+.panel .hostQuote { position:relative; margin-top:64px; }
+.quoteMascot { position:absolute; right:20px; top:-62px; width:78px; height:68px; pointer-events:none; }
+.quoteMascot svg, .tipMascot svg { width:100%; height:100%; display:block; }
 .panel blockquote b { display:block; color:var(--muted); font-size:13px; margin-bottom:3px; }
 .panel dl { display:grid; gap:16px; }
 .panel dl div { display:grid; grid-template-columns:72px 1fr; gap:12px; }
 .panel dd { line-height:1.6; }
-.tip { background:linear-gradient(120deg,#e5f2ff,#f1f1ff); }
+.tip { position:relative; margin-top:46px; background:linear-gradient(120deg,#e5f2ff,#f1f1ff); }
+.tipMascot { position:absolute; right:22px; top:-62px; width:78px; height:68px; pointer-events:none; }
 .tip h2 { color:#0062b7; font-size:17px; margin-bottom:10px; }
 .tip p,.record p { line-height:1.7; color:#434b58; }
 .sample { display:flex; align-items:baseline; gap:12px; justify-content:space-between; font-size:16px; border-bottom:1px solid var(--line); padding:14px 0; }

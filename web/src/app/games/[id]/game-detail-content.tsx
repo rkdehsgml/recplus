@@ -1,7 +1,10 @@
 "use client";
 
+import { BasketButton } from "@/app/event-basket";
+
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import ParrotMascot from "@/app/ui/parrot-mascot";
 import { editorialFor } from "@/lib/editorial";
 import { GameActions, GameByline, GameCover, useLibraryQuery, GameDates } from "../game-ui";
 import { saveCustomGameToCloud, submitCustomGame } from "@/lib/custom-game-store";
@@ -33,7 +36,7 @@ export default function GameDetailContent({ id }: { id: string }) {
 
   if (!game && (!loaded || failed)) return <main className={styles.empty} role="status">{failed ? "게임을 불러오지 못했어요. 연결을 확인해주세요." : "게임을 불러오는 중…"}</main>;
   if (!game) {
-    return <main className={styles.empty}><span>✦</span><h1>게임을 찾지 못했어요.</h1><p>게임 라이브러리에서 다시 찾아주세요.</p><Link href={`/games${libraryQuery}`}>게임 라이브러리 보기</Link></main>;
+    return <main className={styles.empty}><span className={styles.emptyMascot}><ParrotMascot pose="tilt" size={92} /></span><h1>게임을 찾지 못했어요.</h1><p>게임 라이브러리에서 다시 찾아주세요.</p><Link href={`/games${libraryQuery}`}>게임 라이브러리 보기</Link></main>;
   }
 
   const addedItems = addedItemsFor(game, packs);
@@ -80,6 +83,7 @@ export default function GameDetailContent({ id }: { id: string }) {
           <div className={styles.heroActions}>
             <Link className={styles.primary} href={planPath}>이 게임으로 행사 준비</Link>
             {items.length > 0 && <Link href={`/games/${game.id}/items${libraryQuery}`}>문항 {items.length}개 보기 · 선택 ›</Link>}
+            <BasketButton game={game} />
             <GameActions game={game} />
           </div>
         </div>
@@ -109,7 +113,7 @@ export default function GameDetailContent({ id }: { id: string }) {
           <section className={styles.panel}>
             <h2>진행 방법</h2>
             <ol>{game.ruleSteps.map((step, index) => <li key={index}><span>{index + 1}</span>{step}</li>)}</ol>
-            {game.hostScript && <blockquote><b>진행자 첫 멘트</b>“{game.hostScript}”</blockquote>}
+            {game.hostScript && <blockquote className={styles.hostQuote}><span className={styles.quoteMascot} aria-hidden="true"><ParrotMascot pose="peek-mc" /></span><b>진행자 첫 멘트</b>“{game.hostScript}”</blockquote>}
           </section>
           <section className={styles.panel}>
             <h2>문제와 제시어 <small>{items.length}개</small></h2>
@@ -142,7 +146,7 @@ export default function GameDetailContent({ id }: { id: string }) {
               {!!profile?.contexts.length && <div><dt>추천 모임</dt><dd>{profile.contexts.map(gameContextLabel).join(", ")}</dd></div>}
             </dl>
           </section>
-          {tips.length > 0 && <section className={styles.tip}><h2>진행 팁</h2>{tips.map((tip,i)=><p key={i}>{tip}</p>)}</section>}
+          {tips.length > 0 && <section className={styles.tip}><span className={styles.tipMascot} aria-hidden="true"><ParrotMascot pose="peek" /></span><h2>진행 팁</h2>{tips.map((tip,i)=><p key={i}>{tip}</p>)}</section>}
         </aside>
       </div>
 

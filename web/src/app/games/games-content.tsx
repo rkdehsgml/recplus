@@ -1,10 +1,13 @@
 "use client";
 
+import { BasketButton } from "@/app/event-basket";
+
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import BrandSelect from "@/app/ui/brand-select";
 import ConfirmDialog from "@/app/ui/confirm-dialog";
+import ParrotMascot from "@/app/ui/parrot-mascot";
 import buttons from "@/app/ui/brand-button.module.css";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { editorialFor, matchesPeriod } from "@/lib/editorial";
@@ -285,6 +288,7 @@ export default function GamesContent() {
                   <details className={styles.preview}>
                     <summary>진행 미리보기</summary>
                     <div>
+                      <span className={styles.previewMascot} aria-hidden="true"><ParrotMascot pose="peek" /></span>
                       <b>{phaseLabels[game.phase]}{game.profile && ` · ${difficultyLabels[game.profile.difficulty]}`}</b>
                       {preparations && <p>준비물 · {preparations}</p>}
                       <p>{tip ?? game.ruleSteps[0] ?? game.hostScript}</p>
@@ -292,6 +296,7 @@ export default function GamesContent() {
                     </div>
                   </details>
                   <div className={styles.cardActions}>
+                    <BasketButton game={game} />
                     <GameActions game={game} />
                     {game.source === "custom" && <button className={buttons.danger} aria-label={`${game.name} 삭제`} onClick={() => setDeleteTarget(game)}>삭제</button>}
                   </div>
@@ -303,7 +308,7 @@ export default function GamesContent() {
       ) : !loaded || failed ? (
         <p className={styles.empty} role="status">{failed ? "공개 게임을 불러오지 못했어요. 연결을 확인하고 새로고침해주세요." : "게임을 불러오는 중…"}</p>
       ) : (
-        <div className={styles.empty}><h2>조건에 맞는 게임이 없습니다</h2><button className={buttons.secondary} onClick={clearFilters}>전체 게임 보기</button></div>
+        <div className={styles.empty}><span className={styles.emptyMascot}><ParrotMascot pose="tilt" size={88} /></span><h2>조건에 맞는 게임이 없습니다</h2><button className={buttons.secondary} onClick={clearFilters}>전체 게임 보기</button></div>
       )}
 
       <ConfirmDialog open={deleteTarget !== null} title="내 게임에서 삭제할까요?"

@@ -1,11 +1,13 @@
 "use client";
 
+import ParrotMascot from "@/app/ui/parrot-mascot";
 import QuestionPicker from "@/app/ui/question-picker";
 import { currentItemsFor } from "@/lib/item-packs";
 import { useItemPacks } from "@/lib/use-item-packs";
 import { selectedQuestions } from "@/lib/question-selection";
 import Link from "next/link";
-import { useMemo, useState, type DragEvent } from "react";
+import { slotFor, useEventDraft, type EventDraft } from "../../event-draft";
+import { useRef, useLayoutEffect, useMemo, useState, type DragEvent } from "react";
 import { createPortal } from "react-dom";
 import { arrangeByMoodFlow } from "@/engine/mood-flow";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -20,6 +22,7 @@ type EditableCueProps = {
   initialCue: RecommendedGame[];
   input: RecommendationInput;
   existing?: SavedCueSheet;
+  draft?: EventDraft;
 };
 
 function eventModeLabel(input: RecommendationInput) {
@@ -28,12 +31,12 @@ function eventModeLabel(input: RecommendationInput) {
   return `🔀 ${input.teams?.length ?? 2}조 팀전 + 개인 이벤트`;
 }
 
-export default function EditableCue({ games, initialCue, input: original, existing }: EditableCueProps) {
+export default function EditableCue({ games, initialCue, input: original, existing, draft }: EditableCueProps) {
   const [input,setInput] = useState<RecommendationInput>(()=>({
     people:original.people, place:original.place, mode:original.mode, targetMinutes:original.targetMinutes, teams:original.teams
   }));
   const [savedInput,setSavedInput] = useState(input);
-  const [date,setDate] = useState(existing?.scheduledFor ?? "");
+  const [date,setDate] = useState(existing?.scheduledFor ?? draft?.plan?.date ?? "");
   const valid = input.people >= 1 && input.people <= 10000 && Number.isInteger(input.people)
     && input.targetMinutes >= 1 && input.targetMinutes <= 1440 && Number.isInteger(input.targetMinutes)
     && (input.mode === "personal" || !input.teams?.some(t => !t.name.trim()));
@@ -41,7 +44,7 @@ export default function EditableCue({ games, initialCue, input: original, existi
   const {packs,loaded} = useItemPacks();
   const [editing,setEditing] = useState<number | null>(null);
   const pools = useMemo(() => cue.map(game => currentItemsFor(game,packs,games)),[cue,packs,games]);
-  const [name, setName] = useState(existing?.name ?? `${placeLabels[input.place]} ${input.targetMinutes}분 행사 플랜`);
+  const [name, setName] = useState(existing?.name ?? draft?.plan?.name ?? `${placeLabels[input.place]} ${input.targetMinutes}분 행사 플랜`);
   const [saveError, setSaveError] = useState("");
   const [persistedCue, setPersistedCue] = useState<SavedCueSheet | null>(existing ?? null);
   const savedId = savedInput === input && (persistedCue?.scheduledFor ?? "") === date && persistedCue && persistedCue.games === cue && persistedCue.name === name.trim() ? persistedCue.id : null;
@@ -72,6 +75,26 @@ export default function EditableCue({ games, initialCue, input: original, existi
           || Math.abs(left.duration - slot.allocatedDuration) - Math.abs(right.duration - slot.allocatedDuration)
         : Number(fitsCurrentConditions(right, input)) - Number(fitsCurrentConditions(left, input)) || left.name.localeCompare(right.name, "ko"));
   }, [cue, gameQuery, games, input, onlyMatchingGames, selectedPhase, slot]);
+
+  const { update, statusLabel } = useEventDraft();
+  const previous = useRef({ input, date, name, cue, savedId });
+  useLayoutEffect(() => {
+    if (!draft) return;
+    // Hydrating a remote snapshot is not an edit.
+    const last = previous.current;
+    if (last.input === input && last.date === date && last.name === name && last.cue === cue && last.savedId === savedId) return;
+    previous.current = { input, date, name, cue, savedId };
+    if (savedId) {
+      update(null);
+      return;
+    }
+    const form = draft.form && {
+      ...draft.form, place: input.place, mode: input.mode, peopleInput: String(input.people),
+      time: input.targetMinutes, teamCountInput: String(input.teams?.length ?? draft.form.teamNames.length),
+      teamNames: input.teams?.map(team => team.name) ?? draft.form.teamNames,
+    };
+    update({ ...draft, form, plan: { input, name, date }, slots: cue.map(slotFor) });
+  }, [draft, input, name, date, cue, savedId, update]);
 
   function moveGame(fromIndex: number, toIndex: number) {
     if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= cue.length || toIndex >= cue.length) return;
@@ -162,6 +185,11 @@ export default function EditableCue({ games, initialCue, input: original, existi
 
   return (
     <>
+      {draft && !savedId && <div className={styles.contextAction}>
+        <Link href="/create">‹ 조건 수정</Link>
+        <span role="status">{statusLabel}</span>
+        <Link href="/games">게임 더 담기 ↗</Link>
+      </div>}
       <section className={styles.intro}>
         <h1>{existing ? "행사 편집" : "행사 플랜"}</h1>
         <div className={styles.conditions}>
@@ -201,6 +229,7 @@ export default function EditableCue({ games, initialCue, input: original, existi
       </section>
 
       <section className={styles.flow}>
+        <span className={styles.flowMascot} aria-hidden="true"><ParrotMascot pose="peek-mc" /></span>
         <div className={styles.flowLead}><strong>분위기 흐름</strong><span>초반은 가볍게, 메인에서 끌어올리고 피날레로 마무리해요.</span><button type="button" onClick={arrangeCueByMood} disabled={cue.length < 2}>✦ 분위기 흐름대로 정렬</button>{sortMessage && <small role="status">{sortMessage}</small>}</div>
         <div className={styles.energy} aria-label="게임별 에너지 흐름">{cue.map((game, index) => <i key={`${game.id}-${index}`} style={{ height: `${game.energy * 18}%` }} />)}</div>
       </section>
@@ -256,7 +285,7 @@ export default function EditableCue({ games, initialCue, input: original, existi
           ))}
         </section>
       ) : (
-        <section className={styles.emptyCue}><h2>큐시트가 비어 있어요.</h2><p>추천 조건에 딱 맞는 게임이 없어도 라이브러리에서 직접 추가할 수 있어요.</p><button type="button" onClick={() => openPicker(null)}>게임 추가하기</button></section>
+        <section className={styles.emptyCue}><span className={styles.emptyMascot} aria-hidden="true"><ParrotMascot pose="sit" /></span><h2>큐시트가 비어 있어요.</h2><p>추천 조건에 딱 맞는 게임이 없어도 라이브러리에서 직접 추가할 수 있어요.</p><button type="button" onClick={() => openPicker(null)}>게임 추가하기</button></section>
       )}
 
       {cue.length > 0 && <section className={styles.addBar}>
@@ -306,7 +335,7 @@ export default function EditableCue({ games, initialCue, input: original, existi
       <section className={styles.actions}>
         <Link className={styles.secondary} href="/games">게임 더 둘러보기</Link>
         <Link className={styles.secondary} href="/cuesheets">저장한 행사</Link>
-        <Link className={styles.primary} href="/create">새 조건으로 만들기</Link>
+        <Link className={styles.primary} href="/create">{draft && !savedId ? "행사 조건 수정" : "행사 만들기"}</Link>
       </section>
     </>
   );
