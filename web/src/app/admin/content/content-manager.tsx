@@ -1,16 +1,16 @@
 "use client";
 
 import Choices from "@/app/admin/choices";
-import { itemTargetFor } from "@/data/item-targets";
+import QuestionFlag from "@/app/admin/question-flag";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { editItems, type Change } from "@/lib/edit-items";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { emptyDraft, exportContent, itemKey, kinds, levels, maxBytes, normalized, reviewImport, type Draft, type Item } from "@/lib/content-items";
-import { changeContent, type Change } from "./actions";
+import type { Content } from "@/lib/game-studio";
 import type { ManagedGame } from "./data";
 import styles from "./page.module.css";
 
-type Props = { owner: string; games: ManagedGame[]; game: ManagedGame; items: Item[]; hasMetadata: boolean };
+type Props = { body:Content; commit:(body:Content)=>Promise<void>; select:(id:string)=>void; refresh:()=>Promise<void>; owner: string; games: ManagedGame[]; game: ManagedGame; items: Item[]; hasMetadata: boolean };
 type Panel = "classify" | "edit" | "import" | "delete" | "preview";
 const pageSize = 20;
 const labels = { published: "공개 중", draft: "개발 중", archived: "보관됨" };
@@ -19,8 +19,8 @@ function KindSelect({ value, onChange }: { value: string; onChange: (kind: Draft
   return <Choices label="문항 유형" value={value} change={e => onChange(e as Draft["kind"])} options={Object.entries(kinds).map(([value,label]) => ({value,label}))} />;
 }
 
-export default function ContentManager({ owner, games, game, items, hasMetadata }: Props) {
-  const router = useRouter();
+export default function ContentManager({ body, commit, select, refresh, owner, games, game, items, hasMetadata }: Props) {
+
   const [pending, start] = useTransition();
   const [gameQuery, setGameQuery] = useState("");
   const [lowOnly, setLowOnly] = useState(false);
@@ -42,7 +42,7 @@ export default function ContentManager({ owner, games, game, items, hasMetadata 
     list.current?.scrollIntoView({ block: "start" });
   }
 
-  const gameList = games.filter(g => (!lowOnly || g.count < itemTargetFor({ id: g.id, source: "official" })) && normalized(g.name).includes(normalized(gameQuery)));
+  const gameList = games.filter(g => (!lowOnly || g.flagged) && normalized(g.name).includes(normalized(gameQuery)));
   const filtered = useMemo(() => {
     const needle = normalized(query);
     const seen = new Set<string>();
@@ -76,7 +76,7 @@ export default function ContentManager({ owner, games, game, items, hasMetadata 
     setDraft(next);
     try {
       localStorage.setItem(keyFor(target),JSON.stringify({base:target,draft:next}));
-      setDraftNote("이 기기에 초안 저장됨 · 서버 반영은 연결 후 저장하기를 눌러주세요.");
+      setDraftNote("이 기기에 초안 저장됨 · 작업본에 반영하려면 저장하기를 누르세요.");
     } catch { setDraftNote("기기에 저장할 수 없어요. 이 창을 닫지 말고 연결 후 저장하세요."); }
   }
 
@@ -99,7 +99,7 @@ export default function ContentManager({ owner, games, game, items, hasMetadata 
         if (saved?.draft) {
           if (JSON.stringify(saved.base) !== JSON.stringify(item ?? null)) {
             setPrevious(saved.draft);
-            setDraftNote("서버 문항이 변경됐어요. 현재 문항과 기기 초안을 비교해주세요.");
+            setDraftNote("작업본 문항이 변경됐어요. 현재 문항과 기기 초안을 비교해주세요.");
           } else {
             setDraft(saved.draft);
             setDraftNote("기기 초안을 불러왔어요. 확인 후 저장해주세요.");
@@ -119,15 +119,13 @@ export default function ContentManager({ owner, games, game, items, hasMetadata 
   function save(change: Change, success: string) {
     setError("");
     setNotice("");
-    if (!navigator.onLine) {
-      if (panel === "edit") changeDraft(draft);
-      setError("오프라인에서는 서버에 반영할 수 없어요. 다시 연결한 뒤 저장해주세요.");
+    if (panel==="edit" && target && JSON.stringify(target)!==JSON.stringify(items.find(i=>i.id===target.id))) {
+      setError("서버에서 변경된 문항입니다. 닫고 다시 열어 기기 초안과 비교해주세요.");
       return;
     }
     start(async () => {
       try {
-        const message = await changeContent(owner, game.id, game.revision, change);
-        if (message) { setError(message); return; }
+        await commit(editItems(body,change));
         if (panel === "edit" || panel === "delete") {
           try { localStorage.removeItem(keyFor(target)); } catch { setNotice("기기 초안을 지우지 못했어요."); }
         }
@@ -137,9 +135,9 @@ export default function ContentManager({ owner, games, game, items, hasMetadata 
           goToPage(Math.floor((items.length + change.rows.length - 1) / pageSize));
         }
         setNotice(success);
-        router.refresh();
-      } catch {
-        setError("저장 결과를 확인할 수 없어요. 새로고침 후 문항을 확인해 주세요.");
+
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "기기 저장 공간을 확인하세요.");
       }
     });
   }
@@ -154,38 +152,35 @@ export default function ContentManager({ owner, games, game, items, hasMetadata 
     setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
   }
 
-  const published = game.moderation_status === "published";
+
   const title = panel === "classify" ? "문항 일괄 분류" : panel === "import" ? "문항 가져오기" : panel === "preview" ? "문항 미리보기"
     : panel === "delete" ? "이 문항을 삭제할까요?" : target ? "문항 수정" : "문항 추가";
-  const gameLabel = (g: ManagedGame) => `${g.name} · ${g.count}개`;
+  const gameLabel = (g: ManagedGame) => `${g.name} · ${g.count}개${g.flagged ? " · 문항 부족" : ""}`;
   const gameUrl = (id: string) => `/admin/content?game=${encodeURIComponent(id)}`;
 
   return <main className={styles.page}>
-    <Link className={styles.back} href="/admin">‹ 관리자 대시보드</Link>
-    <h1>콘텐츠 관리</h1>
+
     <div className={styles.workspace}>
       <aside className={styles.sidebar}>
         <h2>공식 게임 <small>{games.length}</small></h2>
         <input type="search" aria-label="공식 게임 검색" placeholder="게임 검색" value={gameQuery} onChange={e => setGameQuery(e.target.value)} />
-        <label><input type="checkbox" checked={lowOnly} onChange={e => setLowOnly(e.target.checked)} /> 목표 문항 수 미달</label>
-        <nav aria-label="공식 게임">{gameList.map(g => <Link prefetch={false} key={g.id} href={gameUrl(g.id)}
-          aria-current={game.id === g.id ? "page" : undefined}>{g.name}<small>{g.count}</small></Link>)}
+        <label><input type="checkbox" checked={lowOnly} onChange={e => setLowOnly(e.target.checked)} /> 문항 부족만 보기</label>
+        <nav aria-label="공식 게임">{gameList.map(g => <Link prefetch={false} key={g.id} href={gameUrl(g.id)} onClick={e=>{e.preventDefault();select(g.id);}}
+          aria-current={game.id === g.id ? "page" : undefined}>{g.name}{g.flagged && " ⚑"}<small>{g.count}</small></Link>)}
           {!gameList.length && <p>해당하는 게임이 없어요.</p>}
         </nav>
       </aside>
-      <div className={styles.mobile}><Choices searchable label="공식 게임 선택" value={game.id} change={e => router.push(gameUrl(e))} options={games.map(g => ({value:g.id,label:gameLabel(g)}))} /></div>
+      <div className={styles.mobile}><Choices searchable label="공식 게임 선택" value={game.id} change={e => select(e)} options={games.map(g => ({value:g.id,label:gameLabel(g)}))} /></div>
       <section ref={list} className={styles.content} aria-busy={pending}>
         <header>
-          <div><small>{labels[game.moderation_status as keyof typeof labels] ?? game.moderation_status} · 문항 {items.length}개 / 목표 {itemTargetFor({ id: game.id, source: "official" })}개</small>
+          <div><small>{labels[game.moderation_status as keyof typeof labels] ?? game.moderation_status} · 문항 {items.length}개</small>
             <h2>{game.name}</h2></div>
           <div className={styles.actions}>
-            <Link href={`/admin/games?game=${encodeURIComponent(game.id)}`}>설명·진행 멘트 편집</Link>
-            <Link href={`/admin/media?game=${encodeURIComponent(game.id)}`}>미디어 연결</Link>
-            <Link href={`/admin/guides?game=${encodeURIComponent(game.id)}`}>가이드와 방송 기록</Link>
             <button disabled={pending} onClick={() => open("import")}>가져오기</button>
             <button disabled={pending} className={styles.primary} onClick={() => open("edit")}>＋ 문항 추가</button>
           </div>
         </header>
+        <QuestionFlag game={game} disabled={pending} refresh={refresh} />
         <div className={styles.tools}>
           <input type="search" placeholder={hasMetadata ? "문제, 정답, 힌트, 주제 검색" : "문제, 정답, 힌트 검색"} aria-label="문항 검색"
             value={query} onChange={e => { setQuery(e.target.value); setPage(0); }} />
@@ -203,7 +198,7 @@ export default function ContentManager({ owner, games, game, items, hasMetadata 
         {filtered.slice(current * pageSize, (current + 1) * pageSize).map(item =>
           <article key={item.id} className={styles.row}>
             <button className={styles.prompt} disabled={pending} onClick={() => open("preview", item)}>
-              <small>{kinds[item.kind]}{item.category && " · " + item.category}{item.difficulty && " · " + levels[item.difficulty]}</small>
+              <small>{kinds[item.kind]}{body.groups.filter(g=>g.members.includes(item.id)).map(g=>" · "+g.name)}{item.category && " · " + item.category}{item.difficulty && " · " + levels[item.difficulty]}</small>
               <strong>{item.prompt}</strong>{item.answer && <span>정답 · {item.answer}</span>}
             </button>
             <div className={styles.actions}>
@@ -218,7 +213,7 @@ export default function ContentManager({ owner, games, game, items, hasMetadata 
 
     <dialog ref={dialog} className={styles.dialog} aria-labelledby="content-title" onClose={() => { setPanel(null); setRaw(""); setTarget(null); }} onCancel={e => { if (pending) e.preventDefault(); }}>
       <header><h2 id="content-title">{title}</h2><button aria-label="닫기" disabled={pending} onClick={() => dialog.current?.close()}>×</button></header>
-      <p>{game.name}{panel !== "preview" && published && " · 저장하면 공개 게임에 바로 반영됩니다."}</p>
+      <p>{game.name}{panel !== "preview" && " · 작업본에만 저장됩니다."}</p>
       <fieldset disabled={pending}>
         {panel === "classify" && <form onSubmit={event => {
           event.preventDefault();
@@ -262,7 +257,7 @@ export default function ContentManager({ owner, games, game, items, hasMetadata 
           </div>
         </>}
         {panel === "delete" && target && <>
-          <strong>{target.prompt}</strong><p>삭제한 문항은 복구할 수 없어요.</p>
+          <strong>{target.prompt}</strong><p>작업본에서 문항과 분류·미디어 연결을 제거합니다.</p>
           <div className={styles.actions}><button onClick={() => dialog.current?.close()}>취소</button>
             <button className={styles.danger} onClick={() => save({ type: "delete", id: target.id }, "문항을 삭제했어요.")}>삭제하기</button></div>
         </>}

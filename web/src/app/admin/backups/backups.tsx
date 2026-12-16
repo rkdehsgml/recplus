@@ -47,7 +47,7 @@ export default function Backups({ games, initial }: { games: ManagedGame[]; init
 
   async function run(action: "create" | "download" | "preview" | "restore") {
     if (busy) return;
-    if (action === "restore" && (!preview || !confirm(`공식 게임 ${scope.length}개의 백업 내용을 적용할까요? 공개 중인 게임에는 즉시 반영됩니다.`))) return;
+    if (action === "restore" && (!preview || !confirm(`공식 게임 ${scope.length}개의 백업 내용을 적용할까요? 기존 서버 작업본을 교체합니다. 공개본은 유지됩니다.`))) return;
     setBusy(true);
     setNotice("");
     try {
@@ -73,7 +73,7 @@ export default function Backups({ games, initial }: { games: ManagedGame[]; init
         if (action === "preview") setPreview(data);
         else {
           selectBackup(data.backup_id);
-          setNotice(`${data.restored}개 게임을 복원했습니다. 복원 직전 백업을 선택했어요.`);
+          setNotice(`${data.restored}개 작업본을 복원했어요. 작업실에서 확인 후 직접 공개하세요.`);
           setVersion(v => v+1);
         }
       }
@@ -88,8 +88,8 @@ export default function Backups({ games, initial }: { games: ManagedGame[]; init
   return <main className={styles.page}>
     <h1>백업 및 복원</h1>
     <section className={styles.panel}>
-      <h2>공식 콘텐츠 백업</h2>
-      <p>게임 설정, 설명, 진행 멘트, 순서, 문항, 인정 답안, 가이드, 방송 기록과 미디어 연결을 저장합니다. 미디어 원본 파일과 기기 초안은 별도로 보관하세요.</p>
+      <h2>공식 게임 원본 백업</h2>
+      <p>서버 작업본은 제외합니다. 분류·문항팩, 게임 설정, 설명, 진행 멘트, 순서, 문항, 인정 답안, 가이드, 방송 기록과 미디어 연결을 저장합니다. 미디어 원본 파일과 기기 초안은 별도로 보관하세요.</p>
       <div className={styles.controls}>
         <Choices searchable label="백업 대상" disabled={busy} value={game} change={e => setGame(e)} options={[{value:"",label:"공식 게임 전체 · 휴지통 포함"},...games.map(row => ({value:row.id,label:row.name}))]} />
         <button className={styles.primary} disabled={busy} onClick={() => run("create")}>지금 백업</button>
@@ -103,7 +103,7 @@ export default function Backups({ games, initial }: { games: ManagedGame[]; init
           {!busy && !history.length && <p>저장된 백업이 없습니다.</p>}
           {history.map(row => <button key={row.id} disabled={busy} aria-pressed={row.id === selected} onClick={() => selectBackup(row.id)}>
             <strong>{row.games.length === 1 ? row.games[0].name : `공식 게임 ${row.games.length}개`}</strong>
-            <small>{row.reason === "manual" ? "수동" : "복원 직전"} · {new Date(row.created).toLocaleString("ko-KR")}</small>
+            <small>{row.reason === "manual" ? "수동" : row.reason === "before_publish" ? "공개 직전" : "복원 직전"} · {new Date(row.created).toLocaleString("ko-KR")}</small>
           </button>)}
         </div>
       </section>
@@ -118,8 +118,8 @@ export default function Backups({ games, initial }: { games: ManagedGame[]; init
           {preview && <div className={styles.notice}>
             <strong>대상 {scope.length}개 · 변경 {preview.changed}개</strong>
             <p>현재 문항 {preview.current_items}개 → 복원 후 {itemCount}개</p>
-            <p>대상 게임은 백업 시점의 내용으로 교체됩니다. 이후 추가한 문항도 제거되며 복원 직전 상태는 자동 백업됩니다.</p>
-            <button className={styles.primary} disabled={busy || !preview.changed} onClick={() => run("restore")}>이 백업으로 복원</button>
+            <p>서버 작업본이 백업 시점의 내용으로 교체됩니다. 이후 추가한 문항도 제거되며 복원 직전 상태는 자동 백업됩니다.</p>
+            <button className={styles.primary} disabled={busy || !preview.changed} onClick={() => run("restore")}>작업본으로 복원</button>
           </div>}
         </>}
       </section>

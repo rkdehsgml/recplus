@@ -107,7 +107,7 @@ function sortGames(list: GameDefinition[], sort: SortOption) {
 
 export default function GamesContent() {
   const libraryQuery = useLibraryQuery();
-  const { games: catalog } = useGameCatalog();
+  const { games: catalog, loaded, failed } = useGameCatalog();
   const { games: customGames, setGames: setCustomGames } = useCustomGames();
   const { packs } = useItemPacks();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -300,6 +300,8 @@ export default function GamesContent() {
             </li>;
           })}
         </ul>
+      ) : !loaded || failed ? (
+        <p className={styles.empty} role="status">{failed ? "공개 게임을 불러오지 못했어요. 연결을 확인하고 새로고침해주세요." : "게임을 불러오는 중…"}</p>
       ) : (
         <div className={styles.empty}><h2>조건에 맞는 게임이 없습니다</h2><button className={buttons.secondary} onClick={clearFilters}>전체 게임 보기</button></div>
       )}

@@ -1,18 +1,19 @@
 "use client";
 
-import { itemTargetFor } from "@/data/item-targets";
+import QuestionFlag from "@/app/admin/question-flag";
 import QueueStatus from "./queue-status";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { editorAccess } from "@/lib/admin-queue";
 import { type AdminAccess } from "@/lib/admin-access";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import QuickEditor, { type CopyFields } from "./quick-editor";
+import Studio from "./studio";
+import { type CopyFields } from "./quick-editor";
 import styles from "./page.module.css";
 
 type GameStatus = "archived" | "draft" | "pending_review" | "published" | "rejected";
 type DashboardFilter = "low" | "trash" | "all" | GameStatus;
-type ManagedGame = CopyFields & { trashed_at: string | null; id: string; itemCount: number; moderation_status: GameStatus; name: string; reviewed_at: string | null; source: "official" | "user"; submitted_at: string | null; updated_at: string; visibility: "private" | "public" | "unlisted" };
+type ManagedGame = CopyFields & { flagged: boolean | null; trashed_at: string | null; id: string; itemCount: number; moderation_status: GameStatus; name: string; reviewed_at: string | null; source: "official" | "user"; submitted_at: string | null; updated_at: string; visibility: "private" | "public" | "unlisted" };
 
 const statusLabel: Record<GameStatus, string> = { archived: "보관됨", draft: "개발 중", pending_review: "검수 대기", published: "공개 중", rejected: "검토 보류" };
 const filters: DashboardFilter[] = ["all", "published", "draft", "archived", "pending_review", "rejected", "low", "trash"];
@@ -30,13 +31,15 @@ export default function AdminContent({ initialFilter, initialGame }: { initialFi
     setLoadingGames(true);
     try {
       const supabase = createSupabaseBrowserClient();
+      const {data:flags,error:flagError} = await supabase.rpc("admin_question_flags");
+      const marked = !flagError && Array.isArray(flags) ? new Set<string>(flags) : null;
       const rows: ManagedGame[] = [];
       for (;;) {
         const { data, error } = await supabase.from("games")
           .select("trashed_at, id, name, description, host_script, rule_steps, source, visibility, moderation_status, updated_at, submitted_at, reviewed_at, game_items(count)")
           .order("updated_at", { ascending: false }).order("id").range(rows.length, rows.length + 499);
         if (error) throw error;
-        rows.push(...data.map(({ game_items, ...game }) => ({ ...game, itemCount: game_items[0].count })));
+        rows.push(...data.map(({ game_items, ...game }) => ({ ...game, flagged: marked?.has(game.id) ?? null, itemCount: game_items[0].count })));
         if (data.length < 500) break;
       }
       setGames(rows);
@@ -59,20 +62,13 @@ export default function AdminContent({ initialFilter, initialGame }: { initialFi
     return () => { active = false; window.removeEventListener("recplus:game-synced", reload); };
   }, [loadGames]);
 
-  async function changeStatus(game: ManagedGame, next: "archived" | "published" | "draft") {
-    if (next === "published" && game.source === "user") {
-      setNotice("사용자 신청은 검토 화면에서 공개 동의와 메모를 확인한 뒤 승인해주세요.");
-      return;
-    }
-    const publishing = next === "published";
-    if (!window.confirm(next === "draft" ? "개발 중으로 변경하고 공개 목록에서 숨길까요?" : publishing ? `“${game.name}”을 라이브러리에 공개할까요?` : `“${game.name}”을 보관할까요? 공개 라이브러리에서는 숨겨집니다.`)) return;
-    setNotice("");
-    const now = new Date().toISOString();
-    const { error } = await createSupabaseBrowserClient().from("games").update(publishing
-      ? { moderation_status: "published", visibility: "public", published_at: now, reviewed_at: now }
-      : { moderation_status: next, visibility: "private", reviewed_at: now }).eq("id", game.id).eq("updated_at", game.updated_at).select("id").single();
-    if (error) { setNotice("상태를 변경할 수 없어요. 새로고침 후 다시 확인하세요."); return; }
-    setNotice(next === "draft" ? "개발 중으로 변경했어요." : publishing ? "게임을 공개했어요." : "게임을 보관했어요.");
+  async function changeStatus(game: ManagedGame, next: "archived" | "draft") {
+    if (!window.confirm(next==="draft" ? "비공개 개발 중으로 변경할까요?" : "게임을 비공개로 보관할까요?")) return;
+    const { error } = await createSupabaseBrowserClient().from("games")
+      .update({moderation_status:next,visibility:"private",reviewed_at:new Date().toISOString()})
+      .eq("id",game.id).eq("updated_at",game.updated_at).select("id").single();
+    if (error) return setNotice("상태를 변경할 수 없어요. 새로고침 후 다시 확인하세요.");
+    setNotice("게임을 비공개로 변경했어요.");
     setSelected(game.id);
     if (filter !== "all") setFilter(next);
     await loadGames();
@@ -107,7 +103,7 @@ export default function AdminContent({ initialFilter, initialGame }: { initialFi
   const games = useMemo(() => allGames.filter(game => !game.trashed_at), [allGames]);
   const trash = allGames.filter(game => game.trashed_at);
   const low = games.filter(game => game.source === "official" &&
-    game.itemCount < itemTargetFor({ id: game.id, source: "official" }));
+    game.flagged);
   function byFilter(value: DashboardFilter) {
     if (value === "all") return games;
     if (value === "trash") return trash;
@@ -116,7 +112,7 @@ export default function AdminContent({ initialFilter, initialGame }: { initialFi
   }
   const visible = byFilter(filter).filter(game => game.name.toLowerCase().includes(query.trim().toLowerCase()));
   const current = visible.find(game => game.id === selected) ?? visible[0];
-  const labels = { ...statusLabel, low: "보충 필요", all: "전체", trash: "휴지통" };
+  const labels = { ...statusLabel, low: "문항 부족", all: "전체", trash: "휴지통" };
 
   if (!access) return <main className={styles.state}>관리자 권한을 확인하고 있어요…</main>;
   if (access.status === "signed-out") return <main className={styles.state}><span>🔐</span><h1>관리자 로그인이 필요해요.</h1><p>게임을 등록하고 공개 상태를 바꾸려면 먼저 로그인해주세요.</p><Link href="/login">로그인하기 →</Link></main>;
@@ -132,10 +128,11 @@ export default function AdminContent({ initialFilter, initialGame }: { initialFi
     <section className={styles.summary} aria-label="게임 상태">
       {filters.map(value => {
         const count = byFilter(value).length;
+        const unknown = value === "low" && games.some(g => g.flagged === null);
         return <button key={value} data-status={value} aria-pressed={filter === value}
           onClick={() => {setFilter(value);setQuery("");}}>
           <span>{labels[value]}</span>
-          <b>{loadingGames && !allGames.length ? "…" : count}</b>
+          <b>{unknown ? "—" : loadingGames && !allGames.length ? "…" : count}</b>
           <i aria-hidden><em style={{width: (count / Math.max(1,value === "trash" ? allGames.length : games.length) * 100) + "%"}} /></i>
         </button>;
       })}
@@ -151,7 +148,7 @@ export default function AdminContent({ initialFilter, initialGame }: { initialFi
           {visible.map(game => <button key={game.id} aria-pressed={current?.id === game.id} onClick={() => setSelected(game.id)}>
             <strong>{game.name}</strong>
             <small><b data-status={game.trashed_at ? "trash" : game.moderation_status}>{game.trashed_at ? "휴지통" : statusLabel[game.moderation_status]}</b> · {game.source === "official" ? "공식" : "사용자"} · 문항 {game.itemCount}개</small>
-            {game.source === "official" && <progress aria-label="목표 문항 수 대비 등록 문항 수" value={game.itemCount} max={itemTargetFor({id:game.id,source:"official"})} />}
+            {game.flagged && <small><b data-status="low">⚑ 문항 부족</b></small>}
           </button>)}
           {!visible.length && <p>{loadingGames ? "불러오는 중…" : "일치하는 게임이 없습니다."}</p>}
         </div>
@@ -161,8 +158,13 @@ export default function AdminContent({ initialFilter, initialGame }: { initialFi
           <b data-status={current.moderation_status}>{statusLabel[current.moderation_status]}</b>
           <span>{current.itemCount}문항</span>
           {current.source === "official" && <>
-            <progress aria-label="문항 준비율" value={current.itemCount} max={itemTargetFor({id:current.id,source:"official"})} />
-            <Link href={"/admin/content?game="+encodeURIComponent(current.id)}>목표 {itemTargetFor({id:current.id,source:"official"})}개 · 문항 관리 →</Link>
+            <Link href={"/admin/content?game="+encodeURIComponent(current.id)}>작업실 열기 →</Link>
+            <QuestionFlag key={current.id} game={current} disabled={loadingGames} refresh={async () => {
+              setSelected(current.id);
+              if (filter === "published" || filter === "low") setFilter("all");
+              setNotice("문항 부족 표시와 공개 상태를 반영했어요.");
+              await loadGames();
+            }} />
           </>}
         </div>}
         {current.trashed_at ? <>
@@ -171,20 +173,16 @@ export default function AdminContent({ initialFilter, initialGame }: { initialFi
           <button onClick={() => void toggleTrash(current)}>복원</button>
         </> : <>
           {current.source === "official" ?
-            <QuickEditor key={current.id + current.updated_at} game={current} owner={access.userId} reload={async () => {
-              setSelected(current.id);
-              setQuery("");
-              setNotice("게임 내용을 저장했어요.");
-              await loadGames();
-            }} /> :
+            <Studio compact initial={current.id} key={current.id+current.updated_at} onPublished={async()=>{
+              setFilter("all");setQuery("");setSelected(current.id);setNotice("작업본을 공개했어요.");await loadGames();
+            }}/> :
             <><h2>{current.name}</h2><p>{current.description}</p>
               <Link className={styles.primary} href={`/admin/games/${current.id}/edit`}>사용자 게임 검토</Link></>}
           <div className={styles.management}>
             <small>{statusLabel[current.moderation_status]} · {new Date(current.updated_at).toLocaleString("ko-KR")} 수정</small>
             {current.moderation_status === "published" && <Link href={`/games/${current.id}`}>공개 화면</Link>}
             {current.source === "official" && <button onClick={() => void duplicate(current)}>복제</button>}
-            {current.source === "official" && current.moderation_status !== "published" && <button onClick={() => void changeStatus(current,"published")}>공개</button>}
-            {current.source === "official" && current.moderation_status !== "draft" && <button onClick={() => void changeStatus(current,"draft")}>개발 중으로</button>}
+            {current.source === "official" && current.moderation_status !== "draft" && <button onClick={() => void changeStatus(current,"draft")}>개발 중으로 · 비공개</button>}
             {current.moderation_status !== "archived" && <button onClick={() => void changeStatus(current,"archived")}>보관</button>}
             {current.source === "official" && <button className={styles.danger} onClick={() => void toggleTrash(current)}>휴지통</button>}
           </div>

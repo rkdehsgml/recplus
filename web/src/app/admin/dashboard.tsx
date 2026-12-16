@@ -4,7 +4,6 @@ import Choices from "@/app/admin/choices";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { itemTargetFor } from "@/data/item-targets";
 import type { ManagedGame } from "./content/data";
 import styles from "./page.module.css";
 
@@ -38,7 +37,7 @@ export default function Dashboard({ games, pending }: { games: ManagedGame[] | n
     if (order === "low") return a.completed - b.completed;
     return b.completed - a.completed || b.planned - a.planned;
   });
-  const low = catalog.filter(game => game.count < itemTargetFor({ id: game.id, source: "official" }));
+  const low = catalog.filter(game => game.flagged);
   return <main className={styles.page}>
     <header className={styles.heading}>
       <h1>운영 대시보드</h1>
@@ -48,7 +47,7 @@ export default function Dashboard({ games, pending }: { games: ManagedGame[] | n
     <div className={styles.metrics}>
       <Link href="/admin/games">공식 게임<strong>{games?.length ?? "—"}</strong>공개 {games?.filter(g => g.moderation_status === "published").length ?? "—"}개</Link>
       <Link href="/admin/content">전체 문항<strong>{games?.reduce((n,g) => n+g.count,0).toLocaleString() ?? "—"}</strong>공식 게임 기준</Link>
-      <Link href="/admin/games?filter=low">문항 보충 필요<strong>{games ? low.length : "—"}</strong>목표 수량 미달</Link>
+      <Link href="/admin/games?filter=low">문항 부족<strong>{games && !games.some(g => g.flagged === null) ? low.length : "—"}</strong>관리자가 표시한 게임</Link>
       <Link href="/admin/games?filter=pending_review">검수 대기<strong>{pending ?? "—"}</strong>사용자 게임 신청</Link>
     </div>
     <section className={styles.panel}>

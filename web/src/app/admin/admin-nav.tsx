@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import styles from "./page.module.css";
 
 const links = [
-  ["/admin", "대시보드"], ["/admin/games", "게임 관리"], ["/admin/content", "문항 관리"],
+  ["/admin", "대시보드"], ["/admin/games", "게임 관리"], ["/admin/content", "작업실 · 문항"],
   ["/admin/media", "미디어"], ["/admin/guides", "진행 가이드"], ["/admin/backups", "백업 및 복원"],
 ];
 

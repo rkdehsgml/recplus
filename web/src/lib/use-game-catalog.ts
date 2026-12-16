@@ -1,31 +1,29 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { games as fallbackGames } from "@/data/games";
 import { loadPublishedGames } from "./game-database";
 import type { GameDefinition } from "./game-types";
+import { isSupabaseConfigured } from "./supabase/config";
 
-/** DB 전환 중에도 초기 시드가 적용되기 전까지 기존 공식 게임을 안전하게 보여줍니다. */
+const empty: GameDefinition[] = [];
+
+// A configured catalog must never replace an empty or failed response with hidden seed games.
 export function useGameCatalog() {
-  const [loaded,setLoaded] = useState(false);
-  const [databaseGames, setDatabaseGames] = useState<GameDefinition[] | null>(null);
-
+  const [catalog, setCatalog] = useState<GameDefinition[] | null>();
   useEffect(() => {
     let active = true;
-
-    void loadPublishedGames().then((games) => {
-      if (active) setLoaded(true);
-      if (active && games.length > 0) setDatabaseGames(games);
-    });
-
-    return () => {
-      active = false;
-    };
+    const request = isSupabaseConfigured()
+      ? loadPublishedGames()
+      : import("@/data/games").then(module => module.games);
+    void request.then(games => { if (active) setCatalog(games); })
+      .catch(() => { if (active) setCatalog(null); });
+    return () => { active = false; };
   }, []);
 
   return {
-    loaded,
-    games: databaseGames ?? fallbackGames,
-    isDatabaseCatalog: databaseGames !== null,
+    loaded: catalog !== undefined,
+    failed: catalog === null,
+    games: catalog ?? empty,
+    isDatabaseCatalog: isSupabaseConfigured() && Array.isArray(catalog),
   };
 }

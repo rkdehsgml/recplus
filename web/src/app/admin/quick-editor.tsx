@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+
 import styles from "./page.module.css";
 
 export type CopyFields = { name: string; description: string; host_script: string; rule_steps: string[] };
 type Props = {
   game: CopyFields & { id: string; updated_at: string; moderation_status: string; itemCount: number };
   owner: string;
-  reload: () => Promise<void>;
+  commit: (fields:CopyFields) => Promise<void>;
 };
 
-export default function QuickEditor({ game, owner, reload }: Props) {
+export default function QuickEditor({ game, owner, commit }: Props) {
   const key = "recplus:copy:" + owner + ":" + game.id;
   const original: CopyFields = { name: game.name, description: game.description, host_script: game.host_script, rule_steps: game.rule_steps };
   const [saved] = useState(() => {
@@ -31,11 +31,11 @@ export default function QuickEditor({ game, owner, reload }: Props) {
     setFields(next);
     try {
       localStorage.setItem(key, JSON.stringify({ stamp: game.updated_at, fields: next }));
-      setStatus("기기 초안 저장됨");
+      setStatus("입력 임시 보관 중 · 작업본 저장을 눌러주세요.");
     } catch { setStatus("기기에 초안을 저장하지 못했어요."); }
   }
   function reset() {
-    if (!confirm("이 기기의 초안을 지우고 서버 내용으로 돌아갈까요?")) return;
+    if (!confirm("이 기기의 초안을 지우고 작업본 내용으로 돌아갈까요?")) return;
     localStorage.removeItem(key);
     setFields(original);
     setConflict(false);
@@ -52,29 +52,16 @@ export default function QuickEditor({ game, owner, reload }: Props) {
         payload.rule_steps.length < 3 || payload.rule_steps.some(step => !step)) {
       return setStatus("이름 2자, 설명 8자, 첫 멘트와 진행 순서 3단계 이상을 입력하세요.");
     }
-    if (!navigator.onLine) {
-      try {
-        localStorage.setItem(key, JSON.stringify({stamp:game.updated_at,fields}));
-        setStatus("기기 초안 저장됨 · 연결 후 저장 버튼을 다시 눌러주세요.");
-      } catch { setStatus("기기 저장 실패 · 이 화면을 닫지 말고 연결 후 저장하세요."); }
-      return;
-    }
     setBusy(true);
     try {
-      const db = createSupabaseBrowserClient();
-      const { data } = await db.auth.getUser();
-      if (data.user?.id !== owner) return setStatus("작성한 관리자 계정으로 로그인하세요.");
-      const { error } = await db.from("games").update(payload)
-        .eq("source", "official").eq("id", game.id).eq("updated_at", game.updated_at)
-        .is("trashed_at", null).select("id").single();
-      if (error) return setStatus(error.code === "PGRST116" ? "서버 내용이 변경됐어요. 목록을 새로고침해 비교하세요." : "저장 실패 · 연결과 권한을 확인하세요.");
+      await commit(payload);
       localStorage.removeItem(key);
-      setStatus("서버 저장 완료");
-      await reload();
-    } finally { setBusy(false); }
+      setStatus("작업본에 저장했어요.");
+    } catch (e) {setStatus(e instanceof Error ? e.message : "기기 저장 실패");}
+    finally { setBusy(false); }
   }
   return <form onSubmit={submit} className={styles.editor}>
-    <div className={styles.heading}><h2>게임 내용 편집</h2><Link href={`/admin/games/${id}/edit`}>전체 설정 →</Link></div>
+    <div className={styles.heading}><h2>게임 내용 편집</h2><Link href={`/admin/content?game=${id}&tab=settings`}>전체 설정 →</Link></div>
     <div className={styles.actions}>
       <Link href={`/admin/content?game=${id}`}>문항 {game.itemCount}개</Link>
       <Link href={`/admin/guides?game=${id}`}>진행 팁</Link>
@@ -82,8 +69,8 @@ export default function QuickEditor({ game, owner, reload }: Props) {
       <Link href={`/admin/backups?game=${id}`}>백업</Link>
     </div>
     {conflict && <div role="alert">
-      <p>초안 작성 후 서버가 변경됐습니다. 아래 초안과 서버 내용을 비교하세요.</p>
-      <details><summary>서버 내용 확인</summary><p>{game.name}</p><p>{game.description}</p><p>{game.host_script}</p>
+      <p>초안 작성 후 작업본이 변경됐습니다. 아래 초안과 작업본 내용을 비교하세요.</p>
+      <details><summary>작업본 내용 확인</summary><p>{game.name}</p><p>{game.description}</p><p>{game.host_script}</p>
         <ol>{game.rule_steps.map((step,i) => <li key={i}>{step}</li>)}</ol></details>
       <button type="button" onClick={() => { setConflict(false); change(fields); }}>초안을 기준으로 계속 편집</button>
     </div>}
@@ -104,7 +91,7 @@ export default function QuickEditor({ game, owner, reload }: Props) {
     <footer>
       <small role="status">{status}</small>
       <button type="button" disabled={busy || (!dirty && !saved)} onClick={reset}>초안 취소</button>
-      <button className={styles.primary} disabled={busy || !dirty || conflict}>{busy ? "저장 중…" : game.moderation_status === "published" ? "저장 및 공개 반영" : "변경 저장"}</button>
+      <button className={styles.primary} disabled={busy || !dirty || conflict}>{busy ? "저장 중…" : "작업본 저장"}</button>
     </footer>
   </form>;
 }

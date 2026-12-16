@@ -36,7 +36,7 @@ export default function ItemPackContent({ id }: { id: string }) {
   const [picking,setPicking] = useState(false);
   const [error,setError] = useState("");
   const libraryQuery = useLibraryQuery();
-  const { games: catalog, loaded: catalogReady } = useGameCatalog();
+  const { games: catalog, loaded: catalogReady, failed } = useGameCatalog();
   const { games: customGames, loaded: customReady } = useCustomGames();
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(30);
@@ -51,6 +51,7 @@ export default function ItemPackContent({ id }: { id: string }) {
     return [...gameItemsFor(game), ...addedItemsFor(game, packs)];
   }, [game, packs]);
 
+  if (!game && (!catalogReady || failed)) return <main className={styles.state} role="status">{failed ? "문항을 불러오지 못했어요. 연결을 확인해주세요." : "문항을 불러오는 중…"}</main>;
   if (!game) return <main className={styles.state}><h1>게임을 찾지 못했어요.</h1><p>게임 라이브러리에서 다시 찾아주세요.</p><Link href={`/games${libraryQuery}`}>게임 라이브러리 보기</Link></main>;
 
   const needle = query.trim().toLowerCase();
