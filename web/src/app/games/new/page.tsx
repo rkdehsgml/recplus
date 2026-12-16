@@ -127,7 +127,7 @@ export default function NewGamePage() {
         <section className={styles.section}>
           <h2>진행 환경</h2>
           <span className={styles.label}>가능한 장소</span>
-          <div className={styles.chips}>{places.map((item) => <button type="button" className={selectedPlaces.includes(item) ? styles.selected : ""} onClick={() => togglePlace(item)} key={item}>{placeLabels[item]}</button>)}</div>
+          <div className={styles.chips}>{places.map((item) => <button type="button" aria-pressed={selectedPlaces.includes(item)} className={selectedPlaces.includes(item) ? styles.selected : ""} onClick={() => togglePlace(item)} key={item}>{placeLabels[item]}</button>)}</div>
           <div className={styles.twoColumns}>
             <label>권장 시간<BrandSelect value={duration} onValueChange={setDuration} options={[5, 10, 15, 20, 30].map((item) => ({ value: item, label: `${item}분` }))} /></label>
             <label>진행 방식<BrandSelect value={mode} onValueChange={setMode} options={[{ value: "both", label: "팀·개인 모두" }, { value: "team", label: "팀전" }, { value: "personal", label: "개인전" }] as const} /></label>
@@ -136,12 +136,12 @@ export default function NewGamePage() {
 
         <section className={styles.section}>
           <div className={styles.sectionHead}><div><h2>이렇게 진행하세요</h2><p>진행자가 그대로 읽거나 참고할 수 있게 순서대로 적어주세요. 최소 3단계부터 자유롭게 늘릴 수 있어요.</p></div><button type="button" onClick={() => setSteps((current) => [...current, ""])}>＋ 단계 추가</button></div>
-          {steps.map((step, index) => <label className={styles.step} key={index}><b>{index + 1}</b><input value={step} onChange={(event) => updateStep(index, event.target.value)} placeholder={`${index + 1}단계 진행 방법`} maxLength={100} />{steps.length > 3 && <button type="button" className={styles.removeStep} onClick={() => setSteps((current) => current.filter((_, stepIndex) => stepIndex !== index))}>삭제</button>}</label>)}
+          {steps.map((step, index) => <label className={styles.step} key={index}><b>{index + 1}</b><input value={step} onChange={(event) => updateStep(index, event.target.value)} placeholder={`${index + 1}단계 진행 방법`} maxLength={100} />{steps.length > 3 && <button type="button" aria-label={`${index + 1}단계 삭제`} className={styles.removeStep} onClick={() => setSteps((current) => current.filter((_, stepIndex) => stepIndex !== index))}>삭제</button>}</label>)}
         </section>
 
         <section className={styles.section}>
           <div className={styles.sectionHead}><div><h2>문제·제시어 <small>선택</small></h2><p>문제와 답을 한 세트로 저장합니다. 답은 진행 화면에서 바로 보이지 않고 필요할 때만 확인할 수 있어요.</p></div><button type="button" onClick={() => setItems((current) => [...current, emptyItem(`item-${crypto.randomUUID()}`)])}>＋ 문항 추가</button></div>
-          <div className={styles.itemList}>{items.map((item, index) => <article className={styles.item} key={item.key}><div className={styles.itemTop}><strong>{index + 1}번 문항</strong>{items.length > 1 && <button type="button" onClick={() => setItems((current) => current.filter((currentItem) => currentItem.key !== item.key))}>삭제</button>}</div><label>문제·제시어<input value={item.prompt} onChange={(event) => updateItem(item.key, { prompt: event.target.value })} placeholder="예: [음식] ㄸㅂㅇ" maxLength={3000} /></label><label>답<input value={item.answer} onChange={(event) => updateItem(item.key, { answer: event.target.value })} placeholder="예: 떡볶이" maxLength={3000} /></label></article>)}</div>
+          <div className={styles.itemList}>{items.map((item, index) => <article className={styles.item} key={item.key}><div className={styles.itemTop}><strong>{index + 1}번 문항</strong>{items.length > 1 && <button type="button" aria-label={`${index + 1}번 문항 삭제`} onClick={() => setItems((current) => current.filter((currentItem) => currentItem.key !== item.key))}>삭제</button>}</div><label>문제·제시어<input value={item.prompt} onChange={(event) => updateItem(item.key, { prompt: event.target.value })} placeholder="예: [음식] ㄸㅂㅇ" maxLength={3000} /></label><label>답<input value={item.answer} onChange={(event) => updateItem(item.key, { answer: event.target.value })} placeholder="예: 떡볶이" maxLength={3000} /></label></article>)}</div>
         </section>
 
         <section className={styles.section}>

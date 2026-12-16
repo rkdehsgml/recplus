@@ -7,7 +7,6 @@ import { gamePaletteFor } from "@/lib/game-palette";
 import { archetypeLabels, gameSeriesLabels, phaseLabels } from "@/lib/game-types";
 import { FeaturedGameDeck } from "./featured-game-deck";
 import { MotionReveal } from "./motion-reveal";
-import BrandLogo from "./ui/brand-logo";
 import ParrotMascot from "./ui/parrot-mascot";
 import styles from "./page.module.css";
 
@@ -79,7 +78,7 @@ export default function Home() {
 
       <MotionReveal className={styles.planPrompt}>
         <div className={styles.promptCopy}>
-          <span className={styles.promptTag}>큐와 함께 5분 완성</span>
+          <span className={styles.promptTag}>큐와 함께 가볍게 준비</span>
           <h2>게임을 골랐다면,<br />행사 순서도 정해볼까요?</h2>
           <p>장소와 인원만 알려주면 오프닝부터 피날레까지 어색할 틈 없이 짜드려요.</p>
           <Link className={styles.primaryButton} href="/create">행사 준비하기</Link>
@@ -88,7 +87,6 @@ export default function Home() {
           <ParrotMascot pose="giant-stage" />
         </div>
       </MotionReveal>
-      <footer className={styles.footer}><BrandLogo size="sm" /><Link href="/terms">이용약관</Link><Link href="/privacy">개인정보처리방침</Link></footer>
     </main>
   );
 }

@@ -1,0 +1,89 @@
+.page {
+  display: grid;
+  min-height: calc(100dvh - 180px);
+  place-items: center;
+  padding: 56px 16px 32px;
+}
+
+.card {
+  position: relative;
+  width: min(100%, 480px);
+  margin-top: 44px;
+  padding: clamp(36px, 6vw, 52px) clamp(24px, 5vw, 44px);
+  border-radius: var(--panel-radius);
+  background: white;
+  text-align: center;
+  box-shadow: var(--panel-shadow);
+}
+
+.mascot {
+  position: absolute;
+  left: 50%;
+  top: -78px;
+  transform: translateX(-50%);
+  width: 90px;
+  height: 90px;
+  pointer-events: none;
+}
+
+.mascot svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.code {
+  margin: 0 0 8px;
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.card h1 {
+  margin: 0;
+  font-size: clamp(24px, 5.5vw, 32px);
+  font-weight: 740;
+  letter-spacing: var(--heading-track);
+}
+
+.card p:not(.code) {
+  margin: 12px auto 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border-radius: 99px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.primary {
+  background: var(--blue);
+  color: white;
+}
+
+.primary:hover {
+  background: var(--blue-hover);
+}
+
+.secondary {
+  background: var(--fill);
+  color: var(--foreground);
+}

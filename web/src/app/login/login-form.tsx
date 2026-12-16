@@ -15,7 +15,7 @@ type LoginFormProps = {
 type EmailMode = "password" | "signup" | "magic";
 type SentAction = "magic" | "signup" | "reset" | null;
 
-const CONSENT_VERSION = "2026-09-03";
+const CONSENT_VERSION = "2026-12-16";
 
 function loginErrorMessage(error: { code?: string; message: string; status?: number }) {
   const text = error.message.toLowerCase();
@@ -26,6 +26,10 @@ function loginErrorMessage(error: { code?: string; message: string; status?: num
 
   if (text.includes("not authorized")) {
     return "이 이메일은 현재 메일 서비스의 발송 허용 목록에 없어요. 운영용 메일 설정을 확인해주세요.";
+  }
+
+  if (text.includes("signups not allowed")) {
+    return "가입된 계정을 찾지 못했어요. 처음이라면 ‘계정 만들기’로 먼저 가입해주세요.";
   }
 
   if (error.code === "otp_disabled") {
@@ -91,7 +95,7 @@ export default function LoginForm({ initialError }: LoginFormProps) {
     const redirectTo = getAuthCallbackUrl(window.location.origin);
     const consentedAt = new Date().toISOString();
     const response = mode === "magic"
-      ? await supabase.auth.signInWithOtp({ email: emailAddress, options: { emailRedirectTo: redirectTo } })
+      ? await supabase.auth.signInWithOtp({ email: emailAddress, options: { emailRedirectTo: redirectTo, shouldCreateUser: false } })
       : mode === "password"
         ? await supabase.auth.signInWithPassword({ email: emailAddress, password })
         : await supabase.auth.signUp({
@@ -153,8 +157,8 @@ export default function LoginForm({ initialError }: LoginFormProps) {
   const copy = mode === "password"
     ? { badge: "이메일 로그인", title: "이메일로 계속하기", description: "비밀번호가 있다면 바로 로그인할 수 있어요.", button: "이메일로 로그인" }
     : mode === "signup"
-      ? { badge: "새 계정", title: "처음이신가요?", description: "30초면 내 행사 플랜을 저장할 수 있어요.", button: "계정 만들기" }
-      : { badge: "비밀번호 없이", title: "로그인 링크 받기", description: "이메일로 받은 링크를 눌러 안전하게 들어오세요.", button: "로그인 링크 보내기" };
+      ? { badge: "새 계정", title: "처음이신가요?", description: "간단한 가입으로 내 행사 플랜을 저장할 수 있어요.", button: "계정 만들기" }
+      : { badge: "비밀번호 없이", title: "로그인 링크 받기", description: "이미 가입한 이메일로 로그인 링크를 받아 들어오세요.", button: "로그인 링크 보내기" };
 
   return (
     <div className={styles.authFlow}>
@@ -217,7 +221,7 @@ export default function LoginForm({ initialError }: LoginFormProps) {
               <input type="checkbox" checked={agreedToPrivacy} onChange={(event) => setAgreedToPrivacy(event.target.checked)} required />
               <span><b>[필수]</b> <Link href="/privacy" target="_blank">개인정보 처리방침</Link>에 동의합니다.</span>
             </label>
-            <p>커뮤니티 게임 공유 동의는 공유 기능을 신청할 때 별도로 받습니다.</p>
+            <p>만 14세 이상만 가입할 수 있으며, 커뮤니티 게임 공유 동의는 공유 기능을 신청할 때 별도로 받습니다.</p>
           </fieldset>
         )}
 

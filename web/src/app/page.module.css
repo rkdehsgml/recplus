@@ -1,5 +1,5 @@
 .page { overflow:clip; min-height:100vh; word-break:keep-all; color:#1d1d1f; }
-.hero, .section, .planPrompt, .footer { width:min(1120px, 100% - 80px); margin-inline:auto; }
+.hero, .section, .planPrompt { width:min(1120px, 100% - 80px); margin-inline:auto; }
 .hero { display:grid; grid-template-columns:1.14fr .92fr; gap:20px; align-items:center; min-height:clamp(520px,45vw,630px); padding:64px 0 46px; }
 .heroCopy { z-index:1; }
 .heroHeadline { display:flex; align-items:flex-end; gap:clamp(12px,1.4vw,18px); }
@@ -8,7 +8,7 @@
 .hero h1 { font-size:clamp(34px,4.3vw,56px); font-weight:770; letter-spacing:-.058em; line-height:1.14; }
 .hero em { font-style:normal; color:#006cda; background:linear-gradient(112deg,#0062ce 5%,#1788ee 65%,#5968e6); background-clip:text; -webkit-text-fill-color:transparent; }
 .heroCopy p { margin-top:24px; font-size:clamp(16px,1.6vw,21px); line-height:1.55; letter-spacing:-.026em; color:#60636c; font-weight:520; }
-.heroActions, .sectionHead, .footer { display:flex; align-items:center; }
+.heroActions, .sectionHead { display:flex; align-items:center; }
 .heroActions { margin-top:32px; gap:26px; }
 .heroActions a, .sectionHead a, .archiveCard b { display:inline-flex; gap:6px; align-items:center; color:#0066c9; font-weight:580; }
 .heroActions span, .sectionHead span, .archiveCard b span { font:1.45em/.8 Arial,sans-serif; margin-top:-.08em; }
@@ -78,8 +78,6 @@
 .promptCopy p { margin:14px 0 26px; color:#516072; font-size:clamp(15px,1.4vw,17px); line-height:1.58; }
 .giantCueStage { position:relative; width:clamp(240px,31vw,360px); aspect-ratio:176 / 128; margin-top:clamp(18px,2.5vw,30px); margin-bottom:-3px; z-index:1; transition:transform .45s var(--ease-out); }
 .giantCueStage svg { filter:drop-shadow(0 12px 24px rgb(20 33 61 / 10%)); }
-.footer { margin-top:80px; padding:26px 0 40px; border-top:1px solid var(--line); gap:18px; color:var(--muted); font-size:13px; }
-.footer > :first-child { margin-right:auto; }
 .motionReady { opacity:0; transform:translateY(16px); transition:opacity .55s var(--ease-out) var(--motion-delay),transform .55s var(--ease-out) var(--motion-delay); }
 .motionReady.motionVisible { opacity:1; transform:none; }
 @media(hover:hover) {
@@ -94,7 +92,7 @@
   .situation h3 { font-size:16px; }
 }
 @media(max-width:800px) {
-  .hero, .section, .planPrompt, .footer { width:min(600px, 100% - 40px); }
+  .hero, .section, .planPrompt { width:min(600px, 100% - 40px); }
   .hero { grid-template-columns:1fr; gap:24px; padding:52px 0 22px; text-align:center; }
   .heroHeadline { justify-content:center; align-items:flex-end; gap:10px; }
   .heroMascot { width:clamp(64px,17vw,82px); height:clamp(64px,17vw,82px); margin-bottom:-2px; }
@@ -117,7 +115,6 @@
   .planPrompt { padding:38px 20px 0; margin-top:36px; border-radius:28px; }
   .promptCopy p { margin:12px 0 20px; font-size:14px; }
   .giantCueStage { width:clamp(216px,64vw,296px); margin-top:18px; }
-  .footer { margin-top:46px; gap:12px; font-size:12px; }
 }
 @media(max-width:440px) {
   .caption strong { font-size:17px; }

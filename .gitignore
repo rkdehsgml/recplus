@@ -1,2 +1,4 @@
 # Local database dumps. Never commit database backups or credentials.
 /private-backups/
+.vercel
+.env*
