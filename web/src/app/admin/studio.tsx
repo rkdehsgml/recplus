@@ -1,10 +1,15 @@
 "use client";
-import {useCallback,useEffect,useState} from "react";
-import {editorAccess} from "@/lib/admin-queue";
-import {createSupabaseBrowserClient} from "@/lib/supabase/client";
-import {cached,changed,publishWork,resolveWork,storeWork,syncWork,type Content,type Work} from "@/lib/game-studio";
-import {editorialFor,readEditorial} from "@/lib/editorial";
-import {gameFromDatabaseRow,type DatabaseGameRow} from "@/lib/game-database";
+
+/**
+ * [관리자 게임 작업실 통합 탭 화면]
+ * - 설명·멘트, 전체 설정, 문항 편집, 분류·문항팩, 가이드, 미디어, 공개 전 비교 7개 탭을 전환하며 작업본을 관리합니다.
+ */
+import { useCallback, useEffect, useState } from "react";
+import { editorAccess } from "@/lib/admin/admin-queue";
+import { cached, changed, publishWork, resolveWork, storeWork, syncWork, type Content, type Work } from "@/lib/admin/game-studio";
+import { editorialFor, readEditorial } from "@/lib/games/editorial";
+import { gameFromDatabaseRow, type DatabaseGameRow } from "@/lib/games/game-database";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import QuickEditor from "./quick-editor";
 import ContentManager from "./content/content-manager";
 import GuideEditor from "./guides/guide-editor";

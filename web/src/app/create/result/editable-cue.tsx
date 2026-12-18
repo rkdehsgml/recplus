@@ -1,20 +1,25 @@
 "use client";
 
-import ParrotMascot from "@/app/ui/parrot-mascot";
-import QuestionPicker from "@/app/ui/question-picker";
-import { currentItemsFor } from "@/lib/item-packs";
-import { useItemPacks } from "@/lib/use-item-packs";
-import { selectedQuestions } from "@/lib/question-selection";
+/**
+ * [큐시트 타임라인 편집기]
+ * - 추천된 게임 순서 변경, 게임 교체/추가/삭제, 게임별 배정 시간(분) 조정,
+ *   출제 문항 직접 고르기(`QuestionPicker`), 분위기 흐름 자동 정렬(`arrangeByMoodFlow`), 최종 저장을 담당합니다.
+ */
 import Link from "next/link";
-import { slotFor, useEventDraft, type EventDraft } from "../../event-draft";
 import { useRef, useLayoutEffect, useMemo, useState, type DragEvent } from "react";
 import { createPortal } from "react-dom";
+import { slotFor, useEventDraft, type EventDraft } from "@/components/layout/event-draft";
+import ParrotMascot from "@/components/mascots/parrot-mascot";
+import QuestionPicker from "@/components/ui/question-picker";
 import { arrangeByMoodFlow } from "@/engine/mood-flow";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { fitsCurrentConditions, replaceGame, playModeFor, type RecommendedGame, type RecommendationInput } from "@/engine/recommend";
-import { prepareCueSheet, prepareUpdate, type SavedCueSheet } from "@/lib/cuesheets";
-import { persistPlan } from "@/lib/event-plan-store";
-import { phaseLabels, places, placeLabels, type GameDefinition, type Phase } from "@/lib/game-types";
+import { prepareCueSheet, prepareUpdate, type SavedCueSheet } from "@/lib/events/cuesheets";
+import { persistPlan } from "@/lib/events/event-plan-store";
+import { phaseLabels, places, placeLabels, type GameDefinition, type Phase } from "@/lib/games/game-types";
+import { currentItemsFor } from "@/lib/games/item-packs";
+import { selectedQuestions } from "@/lib/games/question-selection";
+import { useItemPacks } from "@/lib/games/use-item-packs";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import styles from "./page.module.css";
 
 type EditableCueProps = {

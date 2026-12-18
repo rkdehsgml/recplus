@@ -1,16 +1,19 @@
 "use client";
 
+/**
+ * [추천 큐시트 결과 로더 (`/create/result`)]
+ * - URL 쿼리 또는 임시 행사 초안(`EventDraft`)의 조건을 읽어 `recommendGames()`로 초기 큐시트를 계산하고,
+ *   실제 편집 UI(`EditableCue`)로 전달합니다.
+ */
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useEventDraft, type EventDraft } from "../../event-draft";
-import type { GameDefinition } from "@/lib/game-types";
-import { playModeFor, recommendGames, type RecommendationInput } from "@/engine/recommend";
-import { places, type Place } from "@/lib/game-types";
-import { useGameCatalog } from "@/lib/use-game-catalog";
-import { useCustomGames } from "@/lib/use-custom-games";
-import type { EventTeam } from "@/engine/recommend";
-import { readSelection } from "@/lib/question-selection";
+import { useEventDraft, type EventDraft } from "@/components/layout/event-draft";
+import { playModeFor, recommendGames, type EventTeam, type RecommendationInput } from "@/engine/recommend";
+import { places, type GameDefinition, type Place } from "@/lib/games/game-types";
+import { readSelection } from "@/lib/games/question-selection";
+import { useCustomGames } from "@/lib/games/use-custom-games";
+import { useGameCatalog } from "@/lib/games/use-game-catalog";
 import EditableCue from "./editable-cue";
 import styles from "./page.module.css";
 

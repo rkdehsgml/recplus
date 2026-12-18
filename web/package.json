@@ -8,7 +8,8 @@
     "audit:supabase:readonly": "node --env-file=.env.local scripts/audit-supabase-readonly.mjs",
     "e2e:supabase": "node --env-file=.env.local scripts/verify-supabase-e2e.mjs",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --test scripts/test-v02.mjs scripts/test-game-discovery.mjs scripts/test-studio-items.mjs scripts/test-question-selection.mjs scripts/test-guides-journal.mjs scripts/test-content-items.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.5",

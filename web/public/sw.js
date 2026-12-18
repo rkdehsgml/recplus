@@ -1,5 +1,12 @@
+/**
+ * [레크플러스 PWA 서비스 워커]
+ * - 인터넷이 약한 MT·행사장에서도 기본 화면 껍데기(Shell)와 정적 에셋(아이콘, 게임 커버, 효과음 등)이
+ *   끊기지 않고 열리도록 브라우저 캐시에 보관합니다.
+ * - 사용자별 인증 상태가 섞일 수 있는 RSC(React Server Components) 요청은 절대 캐시하지 않습니다.
+ */
 const SHELL_CACHE = "recplus-shell-v3";
 const RUNTIME_CACHE = "recplus-runtime-v3";
+const STATIC_ASSET_PREFIXES = ["/_next/static/", "/icons/", "/games/", "/images/", "/sounds/", "/fonts/"];
 const SHELL_PATHS = [
   "/",
   "/games",
@@ -101,8 +108,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  const staticAsset = url.pathname.startsWith("/_next/static/")
-    || url.pathname.startsWith("/icons/")
+  // 정적 번들 및 public/ 하위 에셋(아이콘, 게임 커버, 일러스트, 내장 효과음, 로컬 폰트)은 캐시 우선으로 응답합니다.
+  const staticAsset = STATIC_ASSET_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))
     || url.pathname === "/manifest.webmanifest";
   if (!staticAsset) return;
 

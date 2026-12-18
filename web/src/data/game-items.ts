@@ -1,4 +1,4 @@
-import type { GameItem } from "@/lib/game-types";
+import type { GameItem } from "@/lib/games/game-types";
 
 /**
  * 임시 시드 데이터입니다. 항목 수를 늘리지 않으며, DB 연동 시 game_items 테이블로 대체합니다.

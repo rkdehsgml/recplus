@@ -1,34 +1,42 @@
 "use client";
 
+/**
+ * [현장 진행자 메인 콘솔 화면 (`/play/[id]`)]
+ *
+ * 이 파일의 역할:
+ * - 저장된 큐시트를 불러와 타이머 카운트다운, 랜덤 순서 문항 카드, 정답/힌트 공개,
+ *   팀전·개인전 실시간 점수판, 참가자 랜덤 추첨, 관객 화면(`Audience`) 연동을 수행합니다.
+ * - 모든 조작 상태는 `localStorage`와 클라우드(`play_sessions`)에 자동 백업되어 꺼짐 사고에 대비합니다.
+ */
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
-import BrandSelect from "@/app/ui/brand-select";
-import buttons from "@/app/ui/brand-button.module.css";
-import { playModeFor } from "@/engine/recommend";
 import { useRouter } from "next/navigation";
-import { loadJournal, runEntry, saveEntry } from "@/lib/event-journal";
-import { guestPlans, type SavedCueSheet, type SavedCueSheetGame } from "@/lib/cuesheets";
-import { loadCloudCueSheet } from "@/lib/event-plan-store";
-import { createItemOrders, gameItemsFor, orderedGameItems, type ItemOrderByGame } from "@/lib/game-catalog";
-import type { GameDefinition } from "@/lib/game-types";
-import { selectedQuestions } from "@/lib/question-selection";
-import { currentItemsFor, type ItemPacksByGame } from "@/lib/item-packs";
-import { clearCloudPlaySession, loadCloudPlaySession, savePlaySessionToCloud } from "@/lib/play-session-store";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { useGameCatalog } from "@/lib/use-game-catalog";
-import { useCustomGames } from "@/lib/use-custom-games";
-import { useItemPacks } from "@/lib/use-item-packs";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MediaFile, useItemMedia } from "@/components/media/item-media";
+import buttons from "@/components/ui/brand-button.module.css";
+import BrandSelect from "@/components/ui/brand-select";
+import { playModeFor } from "@/engine/recommend";
+import { publicPrompt } from "@/lib/events/audience";
+import { guestPlans, type SavedCueSheet, type SavedCueSheetGame } from "@/lib/events/cuesheets";
+import { loadJournal, runEntry, saveEntry } from "@/lib/events/event-journal";
+import { loadCloudCueSheet } from "@/lib/events/event-plan-store";
 import {
   clearPlaySession,
   loadPlaySession,
   savePlaySession,
   type GameProgress,
   type PersonalScore,
-} from "@/lib/play-session";
-import { MediaFile, useItemMedia } from "@/app/ui/item-media";
+} from "@/lib/events/play-session";
+import { clearCloudPlaySession, loadCloudPlaySession, savePlaySessionToCloud } from "@/lib/events/play-session-store";
+import { createItemOrders, gameItemsFor, orderedGameItems, type ItemOrderByGame } from "@/lib/games/game-catalog";
+import type { GameDefinition } from "@/lib/games/game-types";
+import { currentItemsFor, type ItemPacksByGame } from "@/lib/games/item-packs";
+import { selectedQuestions } from "@/lib/games/question-selection";
+import { useCustomGames } from "@/lib/games/use-custom-games";
+import { useGameCatalog } from "@/lib/games/use-game-catalog";
+import { useItemPacks } from "@/lib/games/use-item-packs";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import Audience from "./audience";
-import { publicPrompt } from "@/lib/audience";
 import styles from "./page.module.css";
 
 function formatTime(seconds: number) {

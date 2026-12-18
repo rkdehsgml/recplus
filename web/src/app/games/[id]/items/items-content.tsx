@@ -1,17 +1,20 @@
 "use client";
 
-import { resumePath, useEventDraft } from "@/app/event-draft";
-import QuestionPicker from "@/app/ui/question-picker";
-import { useRouter } from "next/navigation";
+/**
+ * [개별 게임 전체 문항 미리보기 및 행사 문항 선택 화면 (`/games/[id]/items`)]
+ */
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { resumePath, useEventDraft } from "@/components/layout/event-draft";
+import QuestionPicker from "@/components/ui/question-picker";
+import { gameItemsFor } from "@/lib/games/game-catalog";
+import { archetypeLabels, type GameItem } from "@/lib/games/game-types";
+import { addedItemsFor } from "@/lib/games/item-packs";
+import { useCustomGames } from "@/lib/games/use-custom-games";
+import { useGameCatalog } from "@/lib/games/use-game-catalog";
+import { useItemPacks } from "@/lib/games/use-item-packs";
 import { GameCover, useLibraryQuery, Icon } from "../../game-ui";
-import { gameItemsFor } from "@/lib/game-catalog";
-import { addedItemsFor } from "@/lib/item-packs";
-import { archetypeLabels, type GameItem } from "@/lib/game-types";
-import { useGameCatalog } from "@/lib/use-game-catalog";
-import { useCustomGames } from "@/lib/use-custom-games";
-import { useItemPacks } from "@/lib/use-item-packs";
 import styles from "./page.module.css";
 
 function ItemAnswer({ item }: { item: GameItem }) {

@@ -1,8 +1,15 @@
 "use client";
 
+/**
+ * [내 행사(저장된 큐시트 보관함) 목록 화면 (`/cuesheets`)]
+ * - 기기 로컬에 저장된 비회원 큐시트와 로그인 계정의 클라우드 큐시트를 병합해 보여주고,
+ *   보관(아카이브)·복원·영구 삭제 및 현장 진행(`/play/[id]`) 진입을 제공합니다.
+ */
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { guestPlans, type SavedCueSheet } from "@/lib/cuesheets";
+import ParrotMascot from "@/components/mascots/parrot-mascot";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
+import { guestPlans, type SavedCueSheet } from "@/lib/events/cuesheets";
 import {
   archivePlan,
   deleteArchivedPlan,
@@ -10,13 +17,11 @@ import {
   loadCloudCueSheets,
   mergeCueSheets,
   syncLocalCueSheetsToCloud,
-} from "@/lib/event-plan-store";
-import { GameCover } from "@/app/games/game-ui";
-import { placeLabels } from "@/lib/game-types";
+} from "@/lib/events/event-plan-store";
+import { placeLabels } from "@/lib/games/game-types";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import ConfirmDialog from "../ui/confirm-dialog";
-import ParrotMascot from "../ui/parrot-mascot";
+import { GameCover } from "@/app/games/game-ui";
 import styles from "./page.module.css";
 
 function totalMinutes(cue: SavedCueSheet) {

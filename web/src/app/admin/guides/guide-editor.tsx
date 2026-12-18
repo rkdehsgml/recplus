@@ -4,7 +4,7 @@ import Choices from "@/app/admin/choices";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { validateEditorial, type Editorial } from "@/lib/editorial";
+import { validateEditorial, type Editorial } from "@/lib/games/editorial";
 import type { ManagedGame } from "../content/data";
 
 import s from "./page.module.css";

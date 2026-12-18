@@ -316,6 +316,6 @@ const fallbackGames = games.map((game) => ({
   items: items.filter((item) => item.gameId === game.id).map((item) => ({ id: item.id, gameId: item.gameId, kind: item.kind, prompt: item.prompt, ...(item.answer ? { answer: item.answer } : {}), ...(item.hint ? { hint: item.hint } : {}) })),
   appearances: appearances.filter((appearance) => appearance.gameId === game.id).map((appearance) => ({ id: appearance.id, series: appearance.series, season: appearance.season, ...(appearance.episode ? { episode: appearance.episode } : {}), variantName: appearance.variantName, evidenceTitle: appearance.evidenceTitle, ...(appearance.evidenceUrl ? { evidenceUrl: appearance.evidenceUrl } : {}), verificationStatus: appearance.verificationStatus })),
 }));
-writeFileSync(OUT_FALLBACK, `// 자동 생성 파일입니다. 직접 수정하지 마세요.\n// 원본: data/games.csv, data/game_items.csv, data/game_appearances.csv\nimport type { GameDefinition } from "@/lib/game-types";\n\nexport const generatedFallbackGames: GameDefinition[] = ${JSON.stringify(fallbackGames, null, 2)};\n`, "utf8");
+writeFileSync(OUT_FALLBACK, `// 자동 생성 파일입니다. 직접 수정하지 마세요.\n// 원본: data/games.csv, data/game_items.csv, data/game_appearances.csv\nimport type { GameDefinition } from "@/lib/games/game-types";\n\nexport const generatedFallbackGames: GameDefinition[] = ${JSON.stringify(fallbackGames, null, 2)};\n`, "utf8");
 console.log(`생성 완료: supabase/seeds/game_catalog_seed.sql (${(sql.length / 1024).toFixed(0)}KB)`);
 console.log(`생성 완료: src/data/generated-game-catalog.ts (${(JSON.stringify(fallbackGames).length / 1024).toFixed(0)}KB)`);

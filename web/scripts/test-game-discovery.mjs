@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generatedFallbackGames as games } from "../src/data/generated-game-catalog.ts";
 import { guideFor } from "../src/data/game-guides.ts";
-import { addedTime, airYear, airYears, trendFor } from "../src/lib/game-history.ts";
+import { addedTime, airYear, airYears, trendFor } from "../src/lib/games/game-history.ts";
 import { recommendGames, fitsCurrentConditions } from "../src/engine/recommend.ts";
 
 test("공식 게임에만 추천 상황과 진행 팁을 제공한다", () => {

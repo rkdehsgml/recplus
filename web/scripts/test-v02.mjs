@@ -3,8 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generatedFallbackGames as catalog } from "../src/data/generated-game-catalog.ts";
 import { fitsCurrentConditions, recommendGames, replaceGame } from "../src/engine/recommend.ts";
-import { publicPrompt, standings } from "../src/lib/audience.ts";
-import { saveCueSheet, updateCueSheet, loadCueSheets } from "../src/lib/cuesheets.ts";
+import { publicPrompt, standings } from "../src/lib/events/audience.ts";
+import { saveCueSheet, updateCueSheet, loadCueSheets } from "../src/lib/events/cuesheets.ts";
 
 const input = { place: "hall", people: 40, mode: "both", targetMinutes: 60 };
 const plan = recommendGames(catalog, input);

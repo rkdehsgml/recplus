@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { editorialFor, validateEditorial, matchesPeriod } from "../src/lib/editorial.ts";
-import { adoptLocalJournal, loadJournal, saveEntry, runEntry } from "../src/lib/event-journal.ts";
-import { copyPlan, prepareCueSheet, prepareUpdate, cacheCueSheet, guestPlans } from "../src/lib/cuesheets.ts";
+import { editorialFor, validateEditorial, matchesPeriod } from "../src/lib/games/editorial.ts";
+import { adoptLocalJournal, loadJournal, saveEntry, runEntry } from "../src/lib/events/event-journal.ts";
+import { copyPlan, prepareCueSheet, prepareUpdate, cacheCueSheet, guestPlans } from "../src/lib/events/cuesheets.ts";
 
 const game = { id: "balance", name: "밸런스", source: "official", allocatedDuration: 15 };
 const blank = { fit: "", tips: [], trends: [], shows: [], collections: [] };

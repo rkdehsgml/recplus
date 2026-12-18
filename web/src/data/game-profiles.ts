@@ -1,4 +1,4 @@
-import type { GameProfile } from "@/lib/game-types";
+import type { GameProfile } from "@/lib/games/game-types";
 
 /**
  * 기본 게임 카탈로그의 현장 운영 정보입니다. 문항을 추가하지 않고,

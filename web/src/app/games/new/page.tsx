@@ -1,12 +1,15 @@
 "use client";
 
+/**
+ * [사용자 커스텀 게임 새로 만들기 화면 (`/games/new`)]
+ */
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import BrandSelect from "@/app/ui/brand-select";
-import { saveCustomGameToCloud, submitCustomGame } from "@/lib/custom-game-store";
-import { createCustomGameItems } from "@/lib/game-catalog";
-import { saveCustomGame } from "@/lib/custom-games";
-import { archetypeLabels, archetypes, gameOriginLabels, gameOrigins, phaseLabels, phases, placeLabels, places, type Archetype, type GameOrigin, type Phase, type Place, type PlayMode } from "@/lib/game-types";
+import BrandSelect from "@/components/ui/brand-select";
+import { saveCustomGameToCloud, submitCustomGame } from "@/lib/games/custom-game-store";
+import { saveCustomGame } from "@/lib/games/custom-games";
+import { createCustomGameItems } from "@/lib/games/game-catalog";
+import { archetypeLabels, archetypes, gameOriginLabels, gameOrigins, phaseLabels, phases, placeLabels, places, type Archetype, type GameOrigin, type Phase, type Place, type PlayMode } from "@/lib/games/game-types";
 import styles from "./page.module.css";
 
 type ItemDraft = { answer: string; key: string; prompt: string };

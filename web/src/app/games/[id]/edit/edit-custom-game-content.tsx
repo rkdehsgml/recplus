@@ -1,13 +1,16 @@
 "use client";
 
+/**
+ * [내가 만든 커스텀 게임 수정 화면 (`/games/[id]/edit`)]
+ */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type Dispatch, type SetStateAction } from "react";
-import { saveCustomGameToCloud } from "@/lib/custom-game-store";
-import { updateCustomGame } from "@/lib/custom-games";
-import { gameItemsFor } from "@/lib/game-catalog";
-import type { GameDefinition, GameItem } from "@/lib/game-types";
-import { useCustomGames } from "@/lib/use-custom-games";
+import { saveCustomGameToCloud } from "@/lib/games/custom-game-store";
+import { updateCustomGame } from "@/lib/games/custom-games";
+import { gameItemsFor } from "@/lib/games/game-catalog";
+import type { GameDefinition, GameItem } from "@/lib/games/game-types";
+import { useCustomGames } from "@/lib/games/use-custom-games";
 import styles from "../../new/page.module.css";
 
 type ItemDraft = Pick<GameItem, "answer" | "hint" | "id" | "kind" | "prompt">;

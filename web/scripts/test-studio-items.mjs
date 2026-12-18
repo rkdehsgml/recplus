@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { editItems } from "../src/lib/edit-items.ts";
+import { editItems } from "../src/lib/games/edit-items.ts";
 
 const row = { kind:"prompt", prompt:"바다", answer:"", hint:"", category:"", difficulty:"" };
 const fixture = () => ({

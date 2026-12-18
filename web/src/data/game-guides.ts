@@ -1,4 +1,4 @@
-import type { GameDefinition } from "../lib/game-types";
+import type { GameDefinition } from "../lib/games/game-types";
 
 const guides = new Map<string, { fit: string; tip: string }>([
   ["chungazame", {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { emptyDraft, exportContent, reviewImport, validateDraft } from "../src/lib/content-items.ts";
+import { emptyDraft, exportContent, reviewImport, validateDraft } from "../src/lib/games/content-items.ts";
 
 const quiz = { ...emptyDraft, kind: "quiz", prompt: "[음식] ㄸㅂㅇ", answer: "떡볶이", hint: '매콤한, "분식"\n두 번째 줄' };
 const review = (input, existing = [], filename = "") => reviewImport(input, "g", "prompt", existing, true, filename);

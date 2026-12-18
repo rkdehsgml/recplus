@@ -1,26 +1,29 @@
 "use client";
 
-import { BasketButton } from "@/app/event-basket";
-
-import { useSearchParams } from "next/navigation";
+/**
+ * [게임 라이브러리 탐색 · 다중 필터 목록 화면 (`/games`)]
+ * - 상황, 예능 시리즈, 출처, 인원, 소요시간, 유행 시기, 검색어로 공식 게임과 내 게임을 필터링합니다.
+ */
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import BrandSelect from "@/app/ui/brand-select";
-import ConfirmDialog from "@/app/ui/confirm-dialog";
-import ParrotMascot from "@/app/ui/parrot-mascot";
-import buttons from "@/app/ui/brand-button.module.css";
+import { BasketButton } from "@/components/layout/event-basket";
+import ParrotMascot from "@/components/mascots/parrot-mascot";
+import buttons from "@/components/ui/brand-button.module.css";
+import BrandSelect from "@/components/ui/brand-select";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
+import { deleteCustomGameFromCloud } from "@/lib/games/custom-game-store";
+import { deleteCustomGame } from "@/lib/games/custom-games";
+import { editorialFor, matchesPeriod } from "@/lib/games/editorial";
+import { fitsEventContext, gameContextLabel } from "@/lib/games/game-discovery";
+import { addedTime } from "@/lib/games/game-history";
+import { difficultyLabels, phaseLabels, placeLabels, places, archetypeLabels, archetypes, eventContexts, gameOriginFor, gameOriginLabels, gameOrigins, gameSeries, gameSeriesFor, gameSeriesLabels, type EventContext, type GameDefinition } from "@/lib/games/game-types";
+import { addedItemsFor } from "@/lib/games/item-packs";
+import { useCustomGames } from "@/lib/games/use-custom-games";
+import { useGameCatalog } from "@/lib/games/use-game-catalog";
+import { useItemPacks } from "@/lib/games/use-item-packs";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { editorialFor, matchesPeriod } from "@/lib/editorial";
-import { addedTime } from "@/lib/game-history";
 import { GameActions, GameByline, GameCover, useLibraryQuery, GameDates, GameFacts, Icon } from "./game-ui";
-import { deleteCustomGame } from "@/lib/custom-games";
-import { deleteCustomGameFromCloud } from "@/lib/custom-game-store";
-import { fitsEventContext, gameContextLabel } from "@/lib/game-discovery";
-import { difficultyLabels, phaseLabels, placeLabels, places, archetypeLabels, archetypes, eventContexts, gameOriginFor, gameOriginLabels, gameOrigins, gameSeries, gameSeriesFor, gameSeriesLabels, type EventContext, type GameDefinition } from "@/lib/game-types";
-import { addedItemsFor } from "@/lib/item-packs";
-import { useItemPacks } from "@/lib/use-item-packs";
-import { useGameCatalog } from "@/lib/use-game-catalog";
-import { useCustomGames } from "@/lib/use-custom-games";
 import styles from "./page.module.css";
 
 const contextFilters: { value: "all" | EventContext; label: string }[] = [{ value: "all", label: "모든 상황" }, ...eventContexts.map((context) => ({ value: context, label: gameContextLabel(context) }))];

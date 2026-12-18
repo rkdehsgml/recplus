@@ -1,18 +1,22 @@
 "use client";
 
+/**
+ * [저장된 개별 행사 상세 · 재편집 · 진행 기록 화면 (`/cuesheets/[id]`)]
+ * - 큐시트 구성 확인 및 수정, 다른 행사로 복제(`copyPlan`), 사전 메모 및 회차별 진행 일지(`event-journal`)를 다룹니다.
+ */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { copyPlan, guestPlans, type SavedCueSheet } from "@/lib/cuesheets";
-import { loadCloudCueSheet, persistPlan } from "@/lib/event-plan-store";
-import { isSupabaseConfigured } from "@/lib/supabase/config";
+import { copyPlan, guestPlans, type SavedCueSheet } from "@/lib/events/cuesheets";
+import { loadJournal, saveEntry, type Journal, type JournalEntry } from "@/lib/events/event-journal";
+import { loadCloudCueSheet, persistPlan } from "@/lib/events/event-plan-store";
+import { loadPlaySession } from "@/lib/events/play-session";
+import { loadCloudPlaySession } from "@/lib/events/play-session-store";
+import { placeLabels } from "@/lib/games/game-types";
+import { useCustomGames } from "@/lib/games/use-custom-games";
+import { useGameCatalog } from "@/lib/games/use-game-catalog";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { loadJournal, saveEntry, type Journal, type JournalEntry } from "@/lib/event-journal";
-import { loadPlaySession } from "@/lib/play-session";
-import { loadCloudPlaySession } from "@/lib/play-session-store";
-import { useCustomGames } from "@/lib/use-custom-games";
-import { useGameCatalog } from "@/lib/use-game-catalog";
-import { placeLabels } from "@/lib/game-types";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { GameCover } from "@/app/games/game-ui";
 import EditableCue from "@/app/create/result/editable-cue";
 import editor from "@/app/create/result/page.module.css";

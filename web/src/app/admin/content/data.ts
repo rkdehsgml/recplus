@@ -1,5 +1,5 @@
-import type { getAdminClient } from "@/lib/admin-access-server";
-import type { Item } from "@/lib/content-items";
+import type { getAdminClient } from "@/lib/admin/admin-access-server";
+import type { Item } from "@/lib/games/content-items";
 
 type Client = NonNullable<Awaited<ReturnType<typeof getAdminClient>>>;
 

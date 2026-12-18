@@ -4,7 +4,7 @@
 
 ## 카테고리 팔레트
 
-원본 토큰은 `src/app/design-tokens.css`, 게임 유형 매핑은 `src/lib/game-palette.ts`가 단일 기준이다.
+원본 토큰은 `src/app/design-tokens.css`, 게임 유형 매핑은 `src/lib/games/game-palette.ts`가 단일 기준이다.
 
 | 팔레트 | Surface | Text/Icon | Accent | 현재 게임 유형 |
 | --- | --- | --- | --- | --- |
@@ -21,7 +21,7 @@
 
 ## 공통 사이드바 원칙
 
-구현 기준은 `src/app/sidebar-nav.tsx`와 `sidebar-nav.module.css`다.
+구현 기준은 `src/components/layout/sidebar-nav.tsx`와 `sidebar-nav.module.css`다.
 
 1. 사이드바는 목록 탐색이나 작업 공간 전환이 반복되는 화면에만 사용한다.
 2. 정보 계층은 그룹과 보조 수준을 합쳐 최대 2단계까지만 허용한다.

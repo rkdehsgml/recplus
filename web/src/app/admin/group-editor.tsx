@@ -1,6 +1,6 @@
 "use client";
 import {useState} from "react";
-import type { Content,Group } from "@/lib/game-studio";
+import type { Content, Group } from "@/lib/admin/game-studio";
 import s from "./studio.module.css";
 
 export default function GroupEditor({body,commit}:{body:Content;commit:(value:Content)=>Promise<void>}) {

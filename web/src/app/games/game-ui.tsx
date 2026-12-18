@@ -1,13 +1,18 @@
 "use client";
 
+/**
+ * [게임 카드 · 상세 화면 공통 UI 조각 모음]
+ * - 커버 이미지(`GameCover`), 출처/방송 표시(`GameByline`), 소요시간·인원 배지(`GameFacts`),
+ *   링크 공유 버튼(`GameActions`), 목록 필터 쿼리 유지(`useLibraryQuery`)를 제공합니다.
+ */
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { gameCovers } from "@/data/game-covers";
-import { gamePeopleLabel, gameTeamLabel } from "@/lib/game-discovery";
-import { gameItemsFor } from "@/lib/game-catalog";
-import { editorialFor } from "@/lib/editorial";
-import { gameOriginFor, gameOriginLabels, gameSeriesFor, gameSeriesLabels, type GameDefinition } from "@/lib/game-types";
+import { getGameCoverSrc } from "@/lib/assets";
+import { gamePeopleLabel, gameTeamLabel } from "@/lib/games/game-discovery";
+import { gameItemsFor } from "@/lib/games/game-catalog";
+import { editorialFor } from "@/lib/games/editorial";
+import { gameOriginFor, gameOriginLabels, gameSeriesFor, gameSeriesLabels, type GameDefinition } from "@/lib/games/game-types";
 import styles from "./game-ui.module.css";
 
 // Keep discovery filters on internal links. Shared links always use the clean game URL.
@@ -22,7 +27,7 @@ export function useLibraryQuery() {
 }
 
 export function GameCover({ game, sizes = "380px" }: { game: GameDefinition; sizes?: string }) {
-  return <Image src={gameCovers[game.id] ?? `/games/types/${game.archetype.toLowerCase()}.webp`} alt="" sizes={sizes} fill className={styles.cover} />;
+  return <Image src={getGameCoverSrc(game)} alt="" sizes={sizes} fill className={styles.cover} />;
 }
 
 export function GameByline({ game }: { game: GameDefinition }) {

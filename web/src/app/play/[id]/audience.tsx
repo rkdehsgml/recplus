@@ -1,9 +1,14 @@
 "use client";
 
+/**
+ * [프로젝터 / 대형 TV 송출용 관객 화면 컨트롤러 (`window.open` 포털)]
+ * - 진행자 노트북에서 '관객 화면 열기'를 누르면 새 팝업 창을 띄워 프로젝터로 옮길 수 있게 합니다.
+ * - 모드(`대기 / 규칙 / 게임 / 순위 / 추첨`)에 따라 참가자가 봐도 되는 화면만 송출하고 정답·MC 메모는 숨깁니다.
+ */
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { MediaFile, type Media } from "@/app/ui/item-media";
-import { standings } from "@/lib/audience";
+import { MediaFile, type Media } from "@/components/media/item-media";
+import { standings } from "@/lib/events/audience";
 import styles from "./page.module.css";
 
 type ScreenProps = {

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getAdminClient } from "@/lib/admin-access-server";
+import { getAdminClient } from "@/lib/admin/admin-access-server";
 import { officialGames } from "./content/data";
 import Dashboard from "./dashboard";
 

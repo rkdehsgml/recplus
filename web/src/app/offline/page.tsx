@@ -1,5 +1,5 @@
 import Link from "next/link";
-import ParrotMascot from "../ui/parrot-mascot";
+import ParrotMascot from "@/components/mascots/parrot-mascot";
 import styles from "./page.module.css";
 
 /** 아직 열어보지 않은 화면을 오프라인에서 요청했을 때 보여주는 안전한 안내입니다. */

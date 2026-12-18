@@ -1,17 +1,23 @@
 "use client";
 
+/**
+ * [행사 준비 조건 입력 위저드 화면 (`/create`)]
+ * - 장소 → 인원 · 진행 방식(팀/개인/혼합) → 목표 시간을 단계별로 입력받아
+ *   추천 결과 화면(`/create/result`)으로 연결합니다.
+ * - 빠른 선택 버튼 숫자를 바꾸고 싶다면 아래 `peopleOptions`, `timeOptions`를 수정하세요.
+ */
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
-import { placeLabels, type GameDefinition, type Place } from "@/lib/game-types";
+import { DraftBar } from "@/components/layout/event-basket";
+import { resumePath, slotFor, useEventDraft, type Conditions } from "@/components/layout/event-draft";
+import ParrotMascot from "@/components/mascots/parrot-mascot";
 import { recommendGames, type RecommendationInput } from "@/engine/recommend";
-import { readSelection } from "@/lib/question-selection";
-import { resumePath, slotFor, useEventDraft, type Conditions } from "../event-draft";
-import { DraftBar } from "../event-basket";
-import { gamePeopleLabel, gameTeamLabel } from "@/lib/game-discovery";
-import { useGameCatalog } from "@/lib/use-game-catalog";
-import { useCustomGames } from "@/lib/use-custom-games";
+import { gamePeopleLabel, gameTeamLabel } from "@/lib/games/game-discovery";
+import { placeLabels, type GameDefinition, type Place } from "@/lib/games/game-types";
+import { readSelection } from "@/lib/games/question-selection";
+import { useCustomGames } from "@/lib/games/use-custom-games";
+import { useGameCatalog } from "@/lib/games/use-game-catalog";
 import { GameCover } from "@/app/games/game-ui";
-import ParrotMascot from "@/app/ui/parrot-mascot";
 import MobileStepFooter from "./mobile-step-footer";
 import styles from "./page.module.css";
 

@@ -1,14 +1,14 @@
 "use client";
 
-import QuestionFlag from "@/app/admin/question-flag";
-import QueueStatus from "./queue-status";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { editorAccess } from "@/lib/admin-queue";
-import { type AdminAccess } from "@/lib/admin-access";
+import QuestionFlag from "@/app/admin/question-flag";
+import { type AdminAccess } from "@/lib/admin/admin-access";
+import { editorAccess } from "@/lib/admin/admin-queue";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import Studio from "./studio";
+import QueueStatus from "./queue-status";
 import { type CopyFields } from "./quick-editor";
+import Studio from "./studio";
 import styles from "./page.module.css";
 
 type GameStatus = "archived" | "draft" | "pending_review" | "published" | "rejected";

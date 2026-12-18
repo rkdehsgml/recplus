@@ -3,10 +3,10 @@
 import Choices from "@/app/admin/choices";
 import QuestionFlag from "@/app/admin/question-flag";
 import Link from "next/link";
-import { editItems, type Change } from "@/lib/edit-items";
+import { editItems, type Change } from "@/lib/games/edit-items";
 import { useMemo, useRef, useState, useTransition } from "react";
-import { emptyDraft, exportContent, itemKey, kinds, levels, maxBytes, normalized, reviewImport, type Draft, type Item } from "@/lib/content-items";
-import type { Content } from "@/lib/game-studio";
+import { emptyDraft, exportContent, itemKey, kinds, levels, maxBytes, normalized, reviewImport, type Draft, type Item } from "@/lib/games/content-items";
+import type { Content } from "@/lib/admin/game-studio";
 import type { ManagedGame } from "./data";
 import styles from "./page.module.css";
 

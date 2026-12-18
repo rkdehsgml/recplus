@@ -1,13 +1,13 @@
 "use client";
 
-import type { Content } from "@/lib/game-studio";
-import { editorAccess, enqueueGame, synchronizeGames } from "@/lib/admin-queue";
+import type { Content } from "@/lib/admin/game-studio";
+import { editorAccess, enqueueGame, synchronizeGames } from "@/lib/admin/admin-queue";
 import QueueStatus from "../queue-status";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import BrandSelect from "@/app/ui/brand-select";
-import { getAdminAccess, type AdminAccess } from "@/lib/admin-access";
+import BrandSelect from "@/components/ui/brand-select";
+import { getAdminAccess, type AdminAccess } from "@/lib/admin/admin-access";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   archetypeLabels,
@@ -32,7 +32,7 @@ import {
   type Phase,
   type Place,
   type PlayMode,
-} from "@/lib/game-types";
+} from "@/lib/games/game-types";
 import styles from "./new/page.module.css";
 import editorStyles from "./game-editor.module.css";
 

@@ -1,6 +1,6 @@
 // 자동 생성 파일입니다. 직접 수정하지 마세요.
 // 원본: data/games.csv, data/game_items.csv, data/game_appearances.csv
-import type { GameDefinition } from "@/lib/game-types";
+import type { GameDefinition } from "@/lib/games/game-types";
 
 export const generatedFallbackGames: GameDefinition[] = [
   {

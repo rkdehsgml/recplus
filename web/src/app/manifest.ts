@@ -1,4 +1,9 @@
+/**
+ * [PWA 웹 앱 매니페스트]
+ * - 모바일 홈 화면에 '앱처럼 추가'했을 때 표시될 이름, 배경색, 아이콘(`BRAND_ICON_PATHS`)을 정의합니다.
+ */
 import type { MetadataRoute } from "next";
+import { BRAND_ICON_PATHS } from "@/lib/assets";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -12,8 +17,8 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "ko-KR",
     categories: ["productivity", "entertainment"],
     icons: [
-      { src: "/icons/recplus-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-      { src: "/icons/recplus-maskable.svg", sizes: "any", type: "image/svg+xml", purpose: "maskable" },
+      { src: BRAND_ICON_PATHS.default, sizes: "any", type: "image/svg+xml", purpose: "any" },
+      { src: BRAND_ICON_PATHS.maskable, sizes: "any", type: "image/svg+xml", purpose: "maskable" },
     ],
   };
 }

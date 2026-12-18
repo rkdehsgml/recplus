@@ -1,5 +1,10 @@
+/**
+ * [큐시트 분위기 흐름(Mood Flow) 자동 정렬기]
+ * - 각 게임이 속한 단계(`opening → icebreak → main → finale`)는 유지하면서,
+ *   단계 안에서 에너지가 낮은 게임(1)부터 높은 게임(5)으로 자연스럽게 고조되도록 순서를 배열합니다.
+ */
 import type { RecommendedGame } from "./recommend";
-import type { Phase } from "@/lib/game-types";
+import type { Phase } from "@/lib/games/game-types";
 
 const phaseOrder: Phase[] = ["opening", "icebreak", "main", "finale"];
 

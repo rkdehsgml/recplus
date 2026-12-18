@@ -1,21 +1,24 @@
 "use client";
 
-import { BasketButton } from "@/app/event-basket";
-
+/**
+ * [개별 게임 상세 안내 · 진행 대본 · 룰 설명 화면 (`/games/[id]`)]
+ * - 게임 개요, 준비물, 진행 순서, MC 대본, 에디토리얼 팁을 보여주고 커스텀 게임 공개 검수 제출도 지원합니다.
+ */
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import ParrotMascot from "@/app/ui/parrot-mascot";
-import { editorialFor } from "@/lib/editorial";
+import { BasketButton } from "@/components/layout/event-basket";
+import ParrotMascot from "@/components/mascots/parrot-mascot";
+import { saveCustomGameToCloud, submitCustomGame } from "@/lib/games/custom-game-store";
+import { updateCustomGame } from "@/lib/games/custom-games";
+import { editorialFor } from "@/lib/games/editorial";
+import { gameItemsFor } from "@/lib/games/game-catalog";
+import { gameContextLabel, gamePeopleLabel, gameTeamLabel } from "@/lib/games/game-discovery";
+import { archetypeLabels, difficultyLabels, phaseLabels, placeLabels } from "@/lib/games/game-types";
+import { addedItemsFor } from "@/lib/games/item-packs";
+import { useCustomGames } from "@/lib/games/use-custom-games";
+import { useGameCatalog } from "@/lib/games/use-game-catalog";
+import { useItemPacks } from "@/lib/games/use-item-packs";
 import { GameActions, GameByline, GameCover, useLibraryQuery, GameDates } from "../game-ui";
-import { saveCustomGameToCloud, submitCustomGame } from "@/lib/custom-game-store";
-import { updateCustomGame } from "@/lib/custom-games";
-import { gameContextLabel, gamePeopleLabel, gameTeamLabel } from "@/lib/game-discovery";
-import { gameItemsFor } from "@/lib/game-catalog";
-import { addedItemsFor } from "@/lib/item-packs";
-import { archetypeLabels, difficultyLabels, phaseLabels, placeLabels } from "@/lib/game-types";
-import { useGameCatalog } from "@/lib/use-game-catalog";
-import { useCustomGames } from "@/lib/use-custom-games";
-import { useItemPacks } from "@/lib/use-item-packs";
 import styles from "./page.module.css";
 
 export default function GameDetailContent({ id }: { id: string }) {

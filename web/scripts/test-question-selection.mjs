@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { drawQuestions, selectedQuestions } from "../src/lib/question-selection.ts";
+import { drawQuestions, selectedQuestions } from "../src/lib/games/question-selection.ts";
 
 const items = Array.from({length:40}, (_,i) => ({id:String(i),prompt:"문항 " + i}));
 const ids = items.map(i => i.id);

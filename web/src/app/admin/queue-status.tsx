@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { pendingGames, queueChanged, synchronizeGames } from "@/lib/admin-queue";
+import { pendingGames, queueChanged, synchronizeGames } from "@/lib/admin/admin-queue";
 import styles from "./queue-status.module.css";
 
 export default function QueueStatus({ owner }: { owner: string }) {
