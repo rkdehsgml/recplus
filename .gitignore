@@ -2,3 +2,5 @@
 /private-backups/
 .vercel
 .env*
+.DS_Store
+Thumbs.db

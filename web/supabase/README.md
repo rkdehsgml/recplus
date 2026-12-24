@@ -31,7 +31,7 @@ Supabase SQL Editor 또는 CLI에서 `migrations/` 파일을 파일명 순서대
 pnpm audit:supabase:readonly
 ```
 
-이 명령은 데이터를 변경하지 않고 원문·이메일·비밀값도 출력하지 않습니다. `HTTP 403`은 테이블이 비어 있다는 뜻이 아니라 현재 `service_role`에 조회 권한이 없다는 뜻입니다. `20260916110000_grant_service_role_audit_reads.sql` 적용 전 대상에서는 일부 기존 테이블이 이 상태로 보일 수 있습니다. migration 적용 이력, RLS/grant, 함수 실행 권한, 상태별 집계와 고아 참조는 SQL Editor에서 `audits/001_pilot_readonly_audit.sql`로 별도 확인합니다. 전체 절차와 통과 기준은 `../../doc/파일럿_DB적용감사.md`에 기록합니다.
+이 명령은 데이터를 변경하지 않고 원문·이메일·비밀값도 출력하지 않습니다. `HTTP 403`은 테이블이 비어 있다는 뜻이 아니라 현재 `service_role`에 조회 권한이 없다는 뜻입니다. `20260916110000_grant_service_role_audit_reads.sql` 적용 전 대상에서는 일부 기존 테이블이 이 상태로 보일 수 있습니다. migration 적용 이력, RLS/grant, 함수 실행 권한, 상태별 집계와 고아 참조는 SQL Editor에서 `audits/001_pilot_readonly_audit.sql`로 별도 확인합니다. 전체 절차와 통과 기준은 `../../doc/operations/파일럿_DB적용감사.md`에 기록합니다.
 
 ## 2. 환경 변수
 
