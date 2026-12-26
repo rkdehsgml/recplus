@@ -4,16 +4,25 @@
 
 ---
 
-## 1. 처음 파악할 때 읽는 추천 순서
+## 1. 처음 파악할 때 & 자습할 때 읽는 추천 순서
 
-1. **[시스템 아키텍처 개요](./architecture/01-system-architecture.md)** — 프론트엔드, 추천 엔진, 백엔드, 오프라인 폴백이 어떻게 맞물려 돌아가는지 전체 지도를 파악합니다.
-2. **[데이터베이스 & 보안 아키텍처](./architecture/02-database-and-security.md)** — Supabase `public`/`private` 스키마 분리, RLS 권한 통제, 관리자 Draft Studio(원본·작업본 분리), 행사 스냅샷 구조를 이해합니다.
-3. **[코드 & 함수 동작 완전 해설서 (자습용 교과서)](./architecture/03-code-and-function-walkthrough.md)** — TypeScript/React 필수 문법 6가지부터 현재 구현된 5대 기능의 실제 파일·함수 호출 흐름을 코드 레벨에서 설명합니다.
-4. **[신규 기능(Phase 1~3) 통합 개발 명세서 (청사진)](./architecture/04-future-development-master-spec.md)** — 기존 코드 어느 위치에 하이브리드 AI 추천, `.pptx` 자동 추출, SSR SEO 기능이 어떤 함수와 원리로 끼워지는지 구체적인 구현 설계도를 다룹니다.
-5. **[2027 새터·MT 파일럿 마스터 로드맵](./roadmap/2027-spring-pilot-roadmap.md)** — 현재 콘텐츠 검수 전략과 단계별 일정 우선순위를 확인합니다.
-6. **기술 의사결정 기록 (ADR)**
-   - [ADR-001: 초기 벡터 RAG 대신 하이브리드 경량 LLM + 가중치 폴백 추천 채택](./adr/001-hybrid-llm-recommendation-before-vector-rag.md)
-   - [ADR-002: 대학 행사 실무를 반영한 커스텀 가능 `.pptx` 추출 및 콘솔 투트랙 전략](./adr/002-editable-pptx-export-for-university-workflows.md)
+### A. 아키텍처 & 현재 코드 완전 정복 (`doc/architecture/`)
+1. **[01. 시스템 아키텍처 개요](./architecture/01-system-architecture.md)** — 프론트엔드, 추천 엔진, 백엔드, 오프라인 폴백의 3계층 구조와 전체 흐름도를 파악합니다.
+2. **[02. 데이터베이스 & 보안 아키텍처](./architecture/02-database-and-security.md)** — Supabase `public`/`private` 스키마 격리, RLS & 트랜잭션 RPC, Draft Studio, 스냅샷 불변성을 이해합니다.
+3. **[03. 코드 & 함수 심화 해부서 (Deep Codebase Anatomy)](./architecture/03-code-and-function-walkthrough.md)** — 실제 저장소의 TypeScript 고급 타입(`as const`, 타입 가드), 추천 알고리즘 수식, 450ms 디바운스 낙관적 동기화(`event-draft-sync`), Race Condition 방어, PL/pgSQL `FOR UPDATE` 행 잠금까지 코드 한 줄 단위로 파헤칩니다.
+4. **[04. 신규 기능(Phase 1~3) 통합 아키텍처 청사진](./architecture/04-future-development-master-spec.md)** — 기존 코드 위에 앞으로 추가할 3단계 기능이 어디에 어떻게 연결되는지 큰 그림을 확인합니다.
+5. **[05. 엔지니어링 & PM 역량 학습 커리큘럼](./architecture/05-engineering-study-curriculum.md)** — 개발 진도와 취업 역량(TS/JS, React/Next.js, API/LLM 폴백, DB/번들 최적화, SSR/SEO, PM 퍼널 계측)을 동시에 키우기 위한 **6대 학습 모듈 + 코드 읽기 미션 + 미니 실습 + 기술 면접 자가진단 질문집**입니다.
+
+### B. 단계별 상세 기능 · DB · API 명세서 (`doc/specs/`)
+코드를 한 줄도 짜기 전에 확정·검수하는 현업 수준의 상세 설계서입니다(각 명세서 말미에 **직접 코딩해 볼 DIY 챌린지 구간**이 포함되어 있습니다).
+- **[Spec-001: 하이브리드 AI 큐시트 추천 엔진 & 기획 위저드 고도화](./specs/001-hybrid-ai-recommendation.md)** *(Phase 1)*
+- **[Spec-002: 실무형 편집 가능 `.pptx` 자동 추출기 & 스태프 세팅 패키지](./specs/002-pptx-export-and-staff-package.md)** *(Phase 2)*
+- **[Spec-003: 검색엔진 노출(SSR/SEO) · 새터 스타터 프리셋 · 파일럿 계측 및 콘솔 안전 패치](./specs/003-seo-ssr-presets-and-pilot-metrics.md)** *(Phase 3)*
+
+### C. 로드맵 및 기술 의사결정 기록 (`doc/roadmap/`, `doc/adr/`)
+- **[2027 새터·MT 파일럿 마스터 로드맵](./roadmap/2027-spring-pilot-roadmap.md)**
+- **[ADR-001: 초기 벡터 RAG 대신 하이브리드 경량 LLM + 가중치 폴백 추천 채택](./adr/001-hybrid-llm-recommendation-before-vector-rag.md)**
+- **[ADR-002: 대학 행사 실무를 반영한 커스텀 가능 `.pptx` 추출 및 콘솔 투트랙 전략](./adr/002-editable-pptx-export-for-university-workflows.md)**
 
 ---
 
